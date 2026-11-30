@@ -19,6 +19,36 @@ export type StaffMember = {
   role: "waiter" | "kitchen";
 };
 
+export type MenuIssue = { row: number | null; column: string | null; message: string };
+
+export type MenuPlan = {
+  dishes: { name: string; status: "new" | "changed" | "same"; changes: string[]; sizes: number }[];
+  hidden: string[];
+  summary: { new: number; changed: number; same: number; hidden: number; total: number };
+};
+
+export type MenuPreview = {
+  ok: boolean;
+  errors: MenuIssue[];
+  warnings: MenuIssue[];
+  plan: MenuPlan | null;
+};
+
+export type SavedMenu = {
+  currency: string;
+  dishes: {
+    id: string;
+    name: string;
+    category: string;
+    description: string | null;
+    tags: string[];
+    allergens: string[] | null;
+    is_bestseller: boolean;
+    is_available: boolean;
+    variants: { label: string | null; price: number; is_available: boolean }[];
+  }[];
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -38,7 +68,8 @@ export async function apiFetch<T>(
     res = await fetch(`${API_URL}${path}`, {
       ...init,
       headers: {
-        "Content-Type": "application/json",
+        // For file uploads the browser must set the Content-Type itself.
+        ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         Authorization: `Bearer ${token}`,
         ...init.headers,
       },

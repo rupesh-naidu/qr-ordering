@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase";
 import { apiFetch, ApiError, type Me } from "@/lib/api";
 import CreateRestaurant from "@/components/CreateRestaurant";
 import StaffPanel from "@/components/StaffPanel";
+import MenuPanel from "@/components/MenuPanel";
 
 const ROLE_HINT: Record<string, string> = {
   owner: "Manage your menu, tables and team.",
@@ -84,7 +85,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl p-6">
+    <main className="mx-auto max-w-2xl p-6">
       <header className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Dashboard</h1>
@@ -126,6 +127,7 @@ export default function DashboardPage() {
                 <p className="mt-1 text-sm text-gray-500">/r/{m.slug}</p>
                 <p className="mt-2 text-sm">{ROLE_HINT[m.role]}</p>
               </div>
+              {m.role === "owner" && <MenuPanel restaurantId={m.restaurant_id} token={token} />}
               {m.role === "owner" && <StaffPanel restaurantId={m.restaurant_id} token={token} />}
             </div>
           ))}

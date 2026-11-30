@@ -21,6 +21,7 @@ services:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
       - ./db/migrations/002_auth_rls.sql:/docker-entrypoint-initdb.d/03-auth-rls.sql:ro
+      - ./db/migrations/003_variant_availability.sql:/docker-entrypoint-initdb.d/04-variant-availability.sql:ro
       # Test scripts you can run by hand (see README)
       - ./db/smoke_test.sql:/smoke_test.sql:ro
       - ./db/rls_test.sql:/rls_test.sql:ro
