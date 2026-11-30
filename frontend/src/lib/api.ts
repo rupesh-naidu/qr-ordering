@@ -49,6 +49,24 @@ export type SavedMenu = {
   }[];
 };
 
+export type TableInfo = { table_number: number; token: string; path: string };
+
+export type GuestDish = {
+  id: string;
+  name: string;
+  description: string | null;
+  tags: string[];
+  allergens: string[] | null; // null = unknown (ask staff), [] = none declared
+  is_bestseller: boolean;
+  variants: { id: string; label: string | null; price: number }[];
+};
+
+export type GuestMenu = {
+  restaurant: { name: string; currency: string; is_open: boolean };
+  table: number;
+  categories: { name: string; dishes: GuestDish[] }[];
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -92,4 +110,33 @@ export async function apiFetch<T>(
     throw new ApiError(res.status, message);
   }
   return body as T;
+}
+
+/** Calls a public endpoint (no login). Used by the guest menu. */
+export async function publicFetch<T>(path: string, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { cache: "no-store", signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = body?.detail;
+    throw new ApiError(res.status, typeof detail === "string" ? detail : "Something went wrong.");
+  }
+  return body as T;
+}
+
+export function formatMoney(paise: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+    }).format(paise / 100);
+  } catch {
+    return `${(paise / 100).toFixed(2)} ${currency}`;
+  }
 }

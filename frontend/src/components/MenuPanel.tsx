@@ -7,20 +7,9 @@ import {
   ApiError,
   type MenuIssue,
   type MenuPreview,
+  formatMoney,
   type SavedMenu,
 } from "@/lib/api";
-
-function money(paise: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
-    }).format(paise / 100);
-  } catch {
-    return `${(paise / 100).toFixed(2)} ${currency}`;
-  }
-}
 
 function IssueList({ issues, tone }: { issues: MenuIssue[]; tone: "red" | "amber" }) {
   const box = tone === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800";
@@ -215,7 +204,7 @@ export default function MenuPanel({
                     {" "}
                     {d.variants
                       .filter((v) => v.is_available || !d.is_available)
-                      .map((v) => `${v.label ? v.label + " " : ""}${money(v.price, saved?.currency ?? "INR")}`)
+                      .map((v) => `${v.label ? v.label + " " : ""}${formatMoney(v.price, saved?.currency ?? "INR")}`)
                       .join(" · ")}
                   </span>
                   {d.allergens === null && <span className="ml-2 text-xs text-amber-700">allergens unknown</span>}

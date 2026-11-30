@@ -8,6 +8,7 @@ import { apiFetch, ApiError, type Me } from "@/lib/api";
 import CreateRestaurant from "@/components/CreateRestaurant";
 import StaffPanel from "@/components/StaffPanel";
 import MenuPanel from "@/components/MenuPanel";
+import TablesPanel from "@/components/TablesPanel";
 
 const ROLE_HINT: Record<string, string> = {
   owner: "Manage your menu, tables and team.",
@@ -128,6 +129,7 @@ export default function DashboardPage() {
                 <p className="mt-2 text-sm">{ROLE_HINT[m.role]}</p>
               </div>
               {m.role === "owner" && <MenuPanel restaurantId={m.restaurant_id} token={token} />}
+              {m.role === "owner" && <TablesPanel restaurantId={m.restaurant_id} token={token} />}
               {m.role === "owner" && <StaffPanel restaurantId={m.restaurant_id} token={token} />}
             </div>
           ))}

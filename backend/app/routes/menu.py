@@ -29,8 +29,8 @@ def _read_upload(file: UploadFile) -> bytes:
 def _load_existing(conn, restaurant_id: UUID) -> dict[str, dict]:
     """The saved menu, keyed by lower-case dish name."""
     dishes = conn.execute(
-        "select id, name, category, description, tags, allergens, is_bestseller, is_available "
-        "from dishes where restaurant_id = %s order by created_at, name",
+        "select id, name, category, description, tags, allergens, is_bestseller, is_available, sort_order "
+        "from dishes where restaurant_id = %s order by sort_order, name",
         (restaurant_id,),
     ).fetchall()
     variants = conn.execute(
@@ -91,17 +91,19 @@ def import_menu(restaurant_id: UUID, owner: OwnerOnly, file: Annotated[UploadFil
         plan = menu_import.plan_changes(parsed.dishes, existing)
         status = {item["name"]: item["status"] for item in plan["dishes"]}
 
-        for dish in parsed.dishes:
+        for position, dish in enumerate(parsed.dishes, start=1):
             state = status[dish.name]
-            if state == "same":
-                continue
             old = existing.get(dish.name.lower())
+            if state == "same":
+                if old["sort_order"] != position:  # only the sheet order moved
+                    conn.execute("update dishes set sort_order=%s where id=%s", (position, old["id"]))
+                continue
             if old is None:
                 dish_id = conn.execute(
                     "insert into dishes (restaurant_id, name, category, description, tags, allergens, "
-                    "is_bestseller, is_available) values (%s,%s,%s,%s,%s,%s,%s,%s) returning id",
+                    "is_bestseller, is_available, sort_order) values (%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id",
                     (restaurant_id, dish.name, dish.category, dish.description, dish.tags,
-                     dish.allergens, dish.is_bestseller, dish.is_available),
+                     dish.allergens, dish.is_bestseller, dish.is_available, position),
                 ).fetchone()["id"]
                 old_variants: dict = {}
             else:
@@ -109,9 +111,9 @@ def import_menu(restaurant_id: UUID, owner: OwnerOnly, file: Annotated[UploadFil
                 old_variants = old["variants"]
                 conn.execute(
                     "update dishes set name=%s, category=%s, description=%s, tags=%s, allergens=%s, "
-                    "is_bestseller=%s, is_available=%s where id=%s and restaurant_id=%s",
+                    "is_bestseller=%s, is_available=%s, sort_order=%s where id=%s and restaurant_id=%s",
                     (dish.name, dish.category, dish.description, dish.tags, dish.allergens,
-                     dish.is_bestseller, dish.is_available, dish_id, restaurant_id),
+                     dish.is_bestseller, dish.is_available, position, dish_id, restaurant_id),
                 )
 
             wanted = set()
@@ -155,7 +157,7 @@ def get_menu(restaurant_id: UUID, owner: OwnerOnly):
         ).fetchone()["currency"]
         dishes = conn.execute(
             "select id, name, category, description, tags, allergens, is_bestseller, is_available "
-            "from dishes where restaurant_id=%s order by category, name",
+            "from dishes where restaurant_id=%s order by sort_order, name",
             (restaurant_id,),
         ).fetchall()
         variants = conn.execute(
