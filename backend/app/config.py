@@ -9,15 +9,35 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Postgres connection string. Locally this points at the Docker database;
-    # in production it will be the Supabase connection string.
+    # in production it is the Supabase session-pooler connection string.
     database_url: str = "postgresql://postgres:postgres@localhost:5432/qrorder"
 
     # Comma-separated list of frontend URLs allowed to call this API.
     cors_origins: str = "http://localhost:3000"
 
+    # Your Supabase project URL, e.g. https://abcdefgh.supabase.co
+    # Used to check that login tokens really came from your project.
+    supabase_url: str = ""
+
+    # Only needed if your Supabase project still uses the OLD shared-secret
+    # signing (HS256). New projects use public keys and leave this empty.
+    supabase_jwt_secret: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def supabase_base(self) -> str:
+        return self.supabase_url.strip().rstrip("/")
+
+    @property
+    def jwt_issuer(self) -> str:
+        return f"{self.supabase_base}/auth/v1"
+
+    @property
+    def jwks_url(self) -> str:
+        return f"{self.jwt_issuer}/.well-known/jwks.json"
 
 
 @lru_cache

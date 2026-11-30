@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import db
 from .config import get_settings
+from .routes import restaurants
 
 # Tables that must exist after running db/schema.sql. /health/db checks them
 # so a wrong or half-applied schema is caught on day one.
@@ -39,6 +40,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(restaurants.router)
 
 
 @app.get("/health")

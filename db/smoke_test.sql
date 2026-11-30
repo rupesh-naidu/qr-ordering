@@ -117,14 +117,22 @@ begin
   end;
 
   -- 11) one owner per restaurant
-  update restaurants set owner_id = gen_random_uuid() where id = v_rest;
-  v_failed := false;
+  --     (after the Day 2 migration owner_id must be a real user, so make one;
+  --      this only works on the local database, where auth.users is a stand-in)
+  declare
+    v_user uuid := gen_random_uuid();
   begin
-    update restaurants set owner_id = (select owner_id from restaurants where id = v_rest)
-    where id = v_other;
-  exception when unique_violation then v_failed := true;
+    if to_regclass('auth.users') is not null then
+      insert into auth.users (id) values (v_user);
+    end if;
+    update restaurants set owner_id = v_user where id = v_rest;
+    v_failed := false;
+    begin
+      update restaurants set owner_id = v_user where id = v_other;
+    exception when unique_violation then v_failed := true;
+    end;
+    assert v_failed, 'the same user cannot own two restaurants';
   end;
-  assert v_failed, 'the same user cannot own two restaurants';
 
   raise notice 'ALL SMOKE TESTS PASSED';
 end;

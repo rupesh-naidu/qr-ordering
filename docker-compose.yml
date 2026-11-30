@@ -3,7 +3,7 @@
 #
 #   docker compose up --build        start everything
 #   docker compose down              stop (data is kept)
-#   docker compose down -v           stop AND wipe the database (re-runs schema + seed)
+#   docker compose down -v           stop AND wipe the database (re-runs all setup files)
 
 services:
   db:
@@ -17,9 +17,13 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       # Files in /docker-entrypoint-initdb.d run once, on first start, in name order.
+      - ./db/local/00_auth_stub.sql:/docker-entrypoint-initdb.d/00-auth-stub.sql:ro   # stand-in for Supabase's auth schema
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./db/migrations/002_auth_rls.sql:/docker-entrypoint-initdb.d/03-auth-rls.sql:ro
+      # Test scripts you can run by hand (see README)
       - ./db/smoke_test.sql:/smoke_test.sql:ro
+      - ./db/rls_test.sql:/rls_test.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d qrorder"]
       interval: 3s
@@ -31,6 +35,9 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/qrorder
       CORS_ORIGINS: http://localhost:3000
+      # Optional locally. Tests use their own fake values.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
     ports:
       - "8000:8000"
     volumes:
