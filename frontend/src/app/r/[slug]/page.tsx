@@ -7,6 +7,7 @@ import { publicFetch, ApiError, formatMoney, type GuestDish, type GuestMenu } fr
 import { useCart, useMyOrders } from "@/lib/cart";
 import { setStored } from "@/lib/stored";
 import CartSheet from "@/components/CartSheet";
+import MenuBot from "@/components/MenuBot";
 
 const VEG_TAGS = ["vegetarian", "veg"];
 
@@ -227,6 +228,8 @@ function GuestMenuView() {
           </section>
         ))}
       </div>
+
+      <MenuBot slug={slug} table={table} code={code} />
 
       {cart.count > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-20 p-3">

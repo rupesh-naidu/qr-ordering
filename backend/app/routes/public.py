@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Query
 
 from .. import db
+from ..guest_menu import load_categories
 
 router = APIRouter()
 
@@ -34,42 +35,10 @@ def guest_menu(
         if row is None or not secrets.compare_digest(row["qr_secret"].encode(), t.encode()):
             raise HTTPException(404, NOT_VALID)
 
-        dishes = conn.execute(
-            "select id, name, category, description, tags, allergens, is_bestseller "
-            "from dishes where restaurant_id=%s and is_available order by sort_order, name",
-            (row["id"],),
-        ).fetchall()
-        variants = conn.execute(
-            "select v.id, v.dish_id, v.label, v.price from dish_variants v "
-            "join dishes d on d.id = v.dish_id "
-            "where d.restaurant_id=%s and d.is_available and v.is_available order by v.price, v.label",
-            (row["id"],),
-        ).fetchall()
-
-    by_dish: dict = {}
-    for v in variants:
-        by_dish.setdefault(v["dish_id"], []).append(
-            {"id": str(v["id"]), "label": v["label"], "price": v["price"]}
-        )
-
-    categories: dict[str, list] = {}  # dict keeps first-seen order = sheet order
-    for d in dishes:
-        if d["id"] not in by_dish:  # every size hidden: nothing to order
-            continue
-        categories.setdefault(d["category"], []).append(
-            {
-                "id": str(d["id"]),
-                "name": d["name"],
-                "description": d["description"],
-                "tags": d["tags"],
-                "allergens": d["allergens"],  # None = unknown, [] = none declared
-                "is_bestseller": d["is_bestseller"],
-                "variants": by_dish[d["id"]],
-            }
-        )
+        categories = load_categories(conn, row["id"])
 
     return {
         "restaurant": {"name": row["name"], "currency": row["currency"], "is_open": row["is_open"]},
         "table": table,
-        "categories": [{"name": n, "dishes": ds} for n, ds in categories.items()],
+        "categories": categories,
     }

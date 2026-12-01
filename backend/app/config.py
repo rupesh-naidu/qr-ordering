@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     # signing (HS256). New projects use public keys and leave this empty.
     supabase_jwt_secret: str = ""
 
+    # --- Menu assistant (AI). Leave llm_provider empty to switch it off. ---
+    # "groq" or "gemini". Only the key for the chosen provider is needed.
+    llm_provider: str = ""
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
