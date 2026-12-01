@@ -5,6 +5,18 @@ import { useRouter } from "next/navigation";
 import { ApiError, formatMoney, publicFetch, type GuestOrder } from "@/lib/api";
 import { rememberOrder, type CartLine } from "@/lib/cart";
 
+function Step({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      aria-label={label}
+      onClick={onClick}
+      className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-xl leading-none text-ink active:bg-brand-tint"
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function CartSheet({
   slug,
   table,
@@ -56,84 +68,81 @@ export default function CartSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end bg-ink/50" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Your order"
-        className="mx-auto max-h-[85vh] w-full max-w-xl overflow-auto rounded-t-2xl bg-white p-4"
+        className="mx-auto max-h-[88vh] w-full max-w-xl animate-rise overflow-auto rounded-t-3xl bg-surface px-5 pb-6 pt-3"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" aria-hidden />
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Your order</h2>
-          <button onClick={onClose} className="rounded border px-3 py-1 text-sm">
+          <h2 className="font-display text-2xl font-bold">Your order</h2>
+          <button onClick={onClose} className="rounded-full px-3 py-1.5 text-sm font-medium text-brand">
             Close
           </button>
         </div>
 
         {lines.length === 0 ? (
-          <p className="mt-4 text-gray-500">Your order is empty. Add something from the menu.</p>
+          <p className="mt-6 pb-4 text-muted">Your order is empty. Add something from the menu.</p>
         ) : (
           <>
-            <ul className="mt-3 divide-y">
+            <ul className="mt-2 divide-y divide-line">
               {lines.map((l) => (
-                <li key={l.variantId} className="flex items-center justify-between gap-3 py-2">
-                  <div className="text-sm">
-                    <p className="font-medium">
+                <li key={l.variantId} className="flex items-center justify-between gap-3 py-3.5">
+                  <div className="min-w-0">
+                    <p className="font-medium leading-snug">
                       {l.dishName}
-                      {l.label && <span className="text-gray-500"> ({l.label})</span>}
+                      {l.label && <span className="text-muted"> ({l.label})</span>}
                     </p>
-                    <p className="text-gray-500">{formatMoney(l.price, currency)} each</p>
+                    <p className="font-display text-sm text-muted">{formatMoney(l.price, currency)} each</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      aria-label={`One less ${l.dishName}`}
-                      onClick={() => setQuantity(l.variantId, l.quantity - 1)}
-                      className="h-8 w-8 rounded-full border text-lg leading-none"
-                    >
+                  <div className="flex items-center gap-2.5">
+                    <Step label={`One less ${l.dishName}`} onClick={() => setQuantity(l.variantId, l.quantity - 1)}>
                       −
-                    </button>
-                    <span className="w-6 text-center text-sm">{l.quantity}</span>
-                    <button
-                      aria-label={`One more ${l.dishName}`}
-                      onClick={() => setQuantity(l.variantId, l.quantity + 1)}
-                      className="h-8 w-8 rounded-full border text-lg leading-none"
-                    >
+                    </Step>
+                    <span className="w-5 text-center font-display text-lg font-semibold">{l.quantity}</span>
+                    <Step label={`One more ${l.dishName}`} onClick={() => setQuantity(l.variantId, l.quantity + 1)}>
                       +
-                    </button>
+                    </Step>
                   </div>
                 </li>
               ))}
             </ul>
 
-            <label className="mt-3 block text-sm">
-              Anything staff should know? (optional)
+            <label className="mt-3 block text-sm font-medium">
+              Anything staff should know?
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={200}
                 rows={2}
-                className="mt-1 w-full rounded border p-2 text-sm"
+                className="mt-1.5 w-full rounded-xl border border-line bg-paper p-3 text-base font-normal placeholder:text-muted/70"
                 placeholder="For example: less spicy, no onions"
               />
             </label>
 
-            <p className="mt-3 flex justify-between font-semibold">
-              <span>Total</span>
-              <span>{formatMoney(total, currency)}</span>
-            </p>
-            <p className="mt-1 text-xs text-gray-500">You pay at the counter. Staff confirm your order first.</p>
+            <div className="mt-4 flex items-baseline justify-between border-t border-dashed border-line pt-4">
+              <span className="text-lg font-medium">Total</span>
+              <span className="font-display text-3xl font-bold">{formatMoney(total, currency)}</span>
+            </div>
+            <p className="mt-1 text-sm text-muted">You pay at the counter. Staff confirm your order first.</p>
 
             {!isOpen && (
-              <p className="mt-3 rounded bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="mt-3 rounded-xl bg-saffron-tint p-3 text-sm text-saffron-ink">
                 This restaurant is not taking orders right now.
               </p>
             )}
-            {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+            {error && (
+              <p role="alert" className="mt-3 rounded-xl bg-alert-tint p-3 text-sm text-nonveg">
+                {error}
+              </p>
+            )}
 
             <button
               onClick={place}
               disabled={busy || !isOpen}
-              className="mt-3 w-full rounded-lg bg-black py-3 font-medium text-white disabled:opacity-40"
+              className="mt-4 h-14 w-full rounded-2xl bg-brand text-lg font-semibold text-white active:bg-brand-deep disabled:opacity-40"
             >
               {busy ? "Sending…" : "Place order"}
             </button>

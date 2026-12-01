@@ -1,26 +1,81 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/instrument-sans";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * One look for the whole app.
+ * Cool off-white paper, blue-ink indigo for actions, turmeric for "pay attention" moments.
+ * Green and red are reserved for the Indian veg / non-veg food marks and for real problems.
+ */
+@theme {
+  --color-paper: #f3f4ee;
+  --color-surface: #ffffff;
+  --color-ink: #1b2030;
+  --color-muted: #646b7a;
+  --color-line: #e1e3da;
+  --color-brand: #2c3e9e;
+  --color-brand-deep: #202e7a;
+  --color-brand-tint: #e8ebf8;
+  --color-saffron: #f4b31d;
+  --color-saffron-tint: #fff3cf;
+  --color-saffron-ink: #7a5300;
+  --color-veg: #1e8e3e;
+  --color-nonveg: #b3261e;
+  --color-alert-tint: #fdecea;
+
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Bricolage also carries the rupee sign, so every price uses it. */
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes rise {
+    from {
+      transform: translateY(18px);
+      opacity: 0;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  background: var(--color-paper);
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+button:not(:disabled),
+[role="button"],
+select {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
