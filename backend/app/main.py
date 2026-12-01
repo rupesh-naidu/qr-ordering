@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+
+from psycopg import errors as pg_errors
 
 from . import db
 from .config import get_settings
@@ -40,6 +43,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Plain safety headers on every answer. Nothing from this API should be cached or sniffed,
+    and the table link (which holds a secret) should never travel in a Referer header."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.exception_handler(pg_errors.DataError)
+async def unstorable_input(request: Request, exc: pg_errors.DataError):
+    """Postgres refused the value itself (for example a hidden NUL character in text).
+    That is the sender's mistake, not a server fault, so answer 422 instead of crashing.
+    The transaction has already been rolled back, so nothing was saved."""
+    return JSONResponse(status_code=422, content={"detail": "Some of the text you sent contains characters we cannot store."})
 
 
 app.include_router(restaurants.router)
