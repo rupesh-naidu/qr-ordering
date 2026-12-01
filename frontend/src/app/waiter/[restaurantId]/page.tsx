@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
+import OrderEditor from "@/components/OrderEditor";
 import { apiFetch, ApiError, formatMoney, type Me, type StaffOrder, type StaffOrders } from "@/lib/api";
 
 type Move = "accepted" | "declined" | "preparing" | "ready" | "served";
@@ -25,6 +26,7 @@ function OrderCard({
   role,
   busyId,
   onMove,
+  onEdit,
 }: {
   order: StaffOrder;
   currency: string;
@@ -32,6 +34,7 @@ function OrderCard({
   role: string;
   busyId: string | null;
   onMove: (o: StaffOrder, to: Move) => void;
+  onEdit: (o: StaffOrder) => void;
 }) {
   const busy = busyId === order.id;
   const isOwner = role === "owner";
@@ -66,6 +69,9 @@ function OrderCard({
           <>
             <button disabled={busy} onClick={() => onMove(order, "accepted")} className={`${btn} bg-green-700 text-white`}>
               Accept
+            </button>
+            <button disabled={busy} onClick={() => onEdit(order)} className={`${btn} border`}>
+              Edit items
             </button>
             <button
               disabled={busy}
@@ -131,6 +137,7 @@ function WaiterView() {
   const [denied, setDenied] = useState(false);
   const [live, setLive] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const token = session?.access_token;
@@ -258,7 +265,8 @@ function WaiterView() {
   }
 
   const by = (...s: StaffOrder["status"][]) => data.orders.filter((o) => s.includes(o.status));
-  const common = { currency: data.currency, now, role, busyId, onMove: move };
+  const common = { currency: data.currency, now, role, busyId, onMove: move, onEdit: (o: StaffOrder) => setEditingId(o.id) };
+  const editing = data.orders.find((o) => o.id === editingId);
 
   return (
     <main className="mx-auto max-w-2xl p-4 pb-16">
@@ -293,6 +301,18 @@ function WaiterView() {
           ))}
         </ul>
       </details>
+
+      {editing && token && (
+        <OrderEditor
+          key={editing.id}
+          order={editing}
+          restaurantId={restaurantId}
+          token={token}
+          currency={data.currency}
+          onClose={() => setEditingId(null)}
+          onChanged={reload}
+        />
+      )}
     </main>
   );
 }

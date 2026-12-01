@@ -53,6 +53,19 @@ class OrderIn(BaseModel):
         return v or None
 
 
+def _name(d: dict) -> str:
+    return f"{d['name']} ({d['label']})" if d.get("label") else d["name"]
+
+
+def _describe_edit(e: dict) -> str:
+    """One line a guest can read: what staff changed on their order."""
+    if e["action"] == "added":
+        return f"Added {e['after']['quantity']} × {_name(e['after'])}"
+    if e["action"] == "removed":
+        return f"Removed {e['before']['quantity']} × {_name(e['before'])}"
+    return f"{_name(e['after'])}: {e['before']['quantity']} → {e['after']['quantity']}"
+
+
 def order_view(conn, order_id: UUID) -> dict | None:
     o = conn.execute(
         "select o.id, o.order_number, o.status, o.customer_note, o.edited_by_waiter, o.created_at, "
@@ -72,6 +85,10 @@ def order_view(conn, order_id: UUID) -> dict | None:
         "select to_status, changed_at from order_events where order_id=%s order by changed_at, id",
         (order_id,),
     ).fetchall()
+    edits = conn.execute(
+        "select action, before, after, edited_at from order_item_edits where order_id=%s order by edited_at, id",
+        (order_id,),
+    ).fetchall() if o["edited_by_waiter"] else []
     return {
         "id": str(o["id"]),
         "order_number": o["order_number"],
@@ -89,6 +106,7 @@ def order_view(conn, order_id: UUID) -> dict | None:
         "total": sum(i["quantity"] * i["price_at_order"] for i in items),
         "timeline": [{"status": e["to_status"], "at": e["changed_at"].isoformat()} for e in events],
         "can_cancel": o["status"] == "placed",
+        "edits": [{"text": _describe_edit(e), "at": e["edited_at"].isoformat()} for e in edits],
     }
 
 

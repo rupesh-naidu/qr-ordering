@@ -83,6 +83,7 @@ export type GuestOrder = {
   total: number;
   timeline: { status: OrderStatus; at: string }[];
   can_cancel: boolean;
+  edits: { text: string; at: string }[];
 };
 
 export type StaffOrder = {
@@ -93,8 +94,12 @@ export type StaffOrder = {
   note: string | null;
   edited_by_waiter: boolean;
   created_at: string;
-  items: { name: string; label: string | null; quantity: number; price: number; note: string | null }[];
+  items: { variant_id: string; name: string; label: string | null; quantity: number; price: number; note: string | null }[];
   total: number;
+};
+
+export type Orderable = {
+  items: { variant_id: string; dish: string; category: string; label: string | null; price: number }[];
 };
 
 export type StaffOrders = { currency: string; orders: StaffOrder[] };

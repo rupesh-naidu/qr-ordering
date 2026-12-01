@@ -112,7 +112,16 @@ function OrderView() {
         {MESSAGE[order.status]}
       </p>
       {order.edited_by_waiter && (
-        <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">Staff adjusted this order. Please check the items below.</p>
+        <div className="mt-2 rounded bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-medium">Staff adjusted this order. Please check the items below.</p>
+          {order.edits.length > 0 && (
+            <ul className="mt-1 list-disc pl-5">
+              {order.edits.map((e, n) => (
+                <li key={n}>{e.text}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       {stepIndex >= 0 && (
