@@ -99,5 +99,10 @@ def make_user(local_db, make_token):
     yield _make
 
     with db.get_conn() as conn:
+        # Orders point at tables and dishes without cascading, so remove them first.
+        conn.execute(
+            "delete from orders where restaurant_id in (select id from restaurants where owner_id = any(%s))",
+            (created,),
+        )
         conn.execute("delete from restaurants where owner_id = any(%s)", (created,))
         conn.execute("delete from auth.users where id = any(%s)", (created,))
