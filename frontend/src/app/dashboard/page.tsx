@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
@@ -12,7 +13,7 @@ import TablesPanel from "@/components/TablesPanel";
 
 const ROLE_HINT: Record<string, string> = {
   owner: "Manage your menu, tables and team.",
-  waiter: "The waiter screen arrives on Day 6.",
+  waiter: "Take, accept and serve orders.",
   kitchen: "The kitchen screen arrives on Day 8.",
 };
 
@@ -127,6 +128,11 @@ export default function DashboardPage() {
                 </div>
                 <p className="mt-1 text-sm text-gray-500">/r/{m.slug}</p>
                 <p className="mt-2 text-sm">{ROLE_HINT[m.role]}</p>
+                {(m.role === "waiter" || m.role === "owner") && (
+                  <Link href={`/waiter/${m.restaurant_id}`} className="mt-3 inline-block rounded bg-black px-3 py-1.5 text-sm text-white">
+                    Open waiter screen
+                  </Link>
+                )}
               </div>
               {m.role === "owner" && <MenuPanel restaurantId={m.restaurant_id} token={token} />}
               {m.role === "owner" && <TablesPanel restaurantId={m.restaurant_id} token={token} />}

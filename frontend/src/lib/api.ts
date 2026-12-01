@@ -85,6 +85,20 @@ export type GuestOrder = {
   can_cancel: boolean;
 };
 
+export type StaffOrder = {
+  id: string;
+  order_number: number;
+  status: OrderStatus;
+  table: number;
+  note: string | null;
+  edited_by_waiter: boolean;
+  created_at: string;
+  items: { name: string; label: string | null; quantity: number; price: number; note: string | null }[];
+  total: number;
+};
+
+export type StaffOrders = { currency: string; orders: StaffOrder[] };
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
