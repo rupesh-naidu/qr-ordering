@@ -14,7 +14,7 @@ import TablesPanel from "@/components/TablesPanel";
 const ROLE_HINT: Record<string, string> = {
   owner: "Manage your menu, tables and team.",
   waiter: "Take, accept and serve orders.",
-  kitchen: "The kitchen screen arrives on Day 8.",
+  kitchen: "See what to cook and mark orders ready.",
 };
 
 export default function DashboardPage() {
@@ -128,11 +128,18 @@ export default function DashboardPage() {
                 </div>
                 <p className="mt-1 text-sm text-gray-500">/r/{m.slug}</p>
                 <p className="mt-2 text-sm">{ROLE_HINT[m.role]}</p>
-                {(m.role === "waiter" || m.role === "owner") && (
-                  <Link href={`/waiter/${m.restaurant_id}`} className="mt-3 inline-block rounded bg-black px-3 py-1.5 text-sm text-white">
-                    Open waiter screen
-                  </Link>
-                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(m.role === "waiter" || m.role === "owner") && (
+                    <Link href={`/waiter/${m.restaurant_id}`} className="rounded bg-black px-3 py-1.5 text-sm text-white">
+                      Open waiter screen
+                    </Link>
+                  )}
+                  {(m.role === "kitchen" || m.role === "owner") && (
+                    <Link href={`/kitchen/${m.restaurant_id}`} className="rounded bg-black px-3 py-1.5 text-sm text-white">
+                      Open kitchen screen
+                    </Link>
+                  )}
+                </div>
               </div>
               {m.role === "owner" && <MenuPanel restaurantId={m.restaurant_id} token={token} />}
               {m.role === "owner" && <TablesPanel restaurantId={m.restaurant_id} token={token} />}

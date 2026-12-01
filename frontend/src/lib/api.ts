@@ -94,6 +94,7 @@ export type StaffOrder = {
   note: string | null;
   edited_by_waiter: boolean;
   created_at: string;
+  accepted_at: string | null;
   items: { variant_id: string; name: string; label: string | null; quantity: number; price: number; note: string | null }[];
   total: number;
 };

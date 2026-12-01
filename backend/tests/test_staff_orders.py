@@ -170,3 +170,13 @@ def test_you_cannot_touch_another_restaurants_order(client, place, team, make_us
     # our waiter, using OUR restaurant id in the address, aims at THEIR order
     r = move(client, place, team, "waiter", foreign, "accepted")
     assert r.status_code == 404 and status_of(foreign) == "placed"
+
+
+def test_queue_tells_the_kitchen_when_each_order_was_accepted(client, place, team):  # noqa: F811
+    a, b = new_order(client, place, table=1), new_order(client, place, table=2)
+    move(client, place, team, "waiter", b, "accepted")   # b is accepted first
+    move(client, place, team, "waiter", a, "accepted")
+    rows = {o["id"]: o for o in client.get(f"/restaurants/{place['id']}/orders", headers=team["kitchen"]["headers"]).json()["orders"]}
+    assert rows[b]["accepted_at"] < rows[a]["accepted_at"]
+    c = new_order(client, place, table=3)
+    assert {o["id"]: o for o in client.get(f"/restaurants/{place['id']}/orders", headers=team["kitchen"]["headers"]).json()["orders"]}[c]["accepted_at"] is None

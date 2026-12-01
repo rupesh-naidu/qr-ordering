@@ -52,6 +52,7 @@ def _staff_view(order: dict, items: list[dict]) -> dict:
         "note": order["customer_note"],
         "edited_by_waiter": order["edited_by_waiter"],
         "created_at": order["created_at"].isoformat(),
+        "accepted_at": order["accepted_at"].isoformat() if order["accepted_at"] else None,
         "items": [
             {"variant_id": str(i["variant_id"]), "name": i["dish_name"], "label": i["variant_label"],
              "quantity": i["quantity"], "price": i["price_at_order"], "note": i["item_note"]}
@@ -66,7 +67,9 @@ def list_orders(restaurant_id: UUID, _staff: AnyStaff):
     with db.get_conn() as conn:
         orders = conn.execute(
             "select o.id, o.order_number, o.status, o.customer_note, o.edited_by_waiter, o.created_at, "
-            "tb.table_number from orders o join tables tb on tb.id = o.table_id "
+            "tb.table_number, "
+            "(select min(e.changed_at) from order_events e where e.order_id = o.id and e.to_status = 'accepted') as accepted_at "
+            "from orders o join tables tb on tb.id = o.table_id "
             "where o.restaurant_id = %s and (o.status = any(%s) or o.created_at > now() - %s::interval) "
             "order by o.created_at, o.order_number limit 300",
             (restaurant_id, list(ACTIVE), FINISHED_WINDOW),

@@ -1,16 +1,11 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import type { Session } from "@supabase/supabase-js";
-import { getSupabase } from "@/lib/supabase";
+import { useParams } from "next/navigation";
+import { useStaffOrders, type Move } from "@/lib/useStaffOrders";
 import OrderEditor from "@/components/OrderEditor";
-import { apiFetch, ApiError, formatMoney, type Me, type StaffOrder, type StaffOrders } from "@/lib/api";
-
-type Move = "accepted" | "declined" | "preparing" | "ready" | "served";
-
-const POLL_MS = 15000; // safety net in case the live connection drops
+import { formatMoney, type StaffOrder } from "@/lib/api";
 
 function ago(iso: string, now: number): string {
   const mins = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60000));
@@ -23,7 +18,6 @@ function OrderCard({
   order,
   currency,
   now,
-  role,
   busyId,
   onMove,
   onEdit,
@@ -31,13 +25,11 @@ function OrderCard({
   order: StaffOrder;
   currency: string;
   now: number;
-  role: string;
   busyId: string | null;
   onMove: (o: StaffOrder, to: Move) => void;
   onEdit: (o: StaffOrder) => void;
 }) {
   const busy = busyId === order.id;
-  const isOwner = role === "owner";
   const btn = "rounded px-3 py-1.5 text-sm font-medium disabled:opacity-40";
   const tone =
     order.status === "placed" ? "border-amber-400 bg-amber-50" : order.status === "ready" ? "border-green-500 bg-green-50" : "bg-white";
@@ -84,22 +76,12 @@ function OrderCard({
             </button>
           </>
         )}
-        {order.status === "accepted" && isOwner && (
-          <button disabled={busy} onClick={() => onMove(order, "preparing")} className={`${btn} border`}>
-            Start preparing
-          </button>
-        )}
-        {order.status === "preparing" && isOwner && (
-          <button disabled={busy} onClick={() => onMove(order, "ready")} className={`${btn} border`}>
-            Mark ready
-          </button>
-        )}
         {order.status === "ready" && (
           <button disabled={busy} onClick={() => onMove(order, "served")} className={`${btn} bg-black text-white`}>
             Mark served
           </button>
         )}
-        {(order.status === "accepted" || order.status === "preparing") && !isOwner && (
+        {(order.status === "accepted" || order.status === "preparing") && (
           <span className="text-sm text-gray-500">{order.status === "accepted" ? "Waiting for the kitchen" : "Being prepared"}</span>
         )}
       </div>
@@ -126,128 +108,22 @@ function Section({ title, hint, orders, ...rest }: { title: string; hint?: strin
   );
 }
 
+const WAITER_ROLES = ["waiter", "owner"] as const;
+
 function WaiterView() {
   const { restaurantId } = useParams<{ restaurantId: string }>();
-  const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-  const [role, setRole] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [data, setData] = useState<StaffOrders | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [denied, setDenied] = useState(false);
-  const [live, setLive] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { configured, token, role, name, data, error, denied, live, busyId, now, reload, move, by } = useStaffOrders(
+    restaurantId,
+    WAITER_ROLES,
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
-  const token = session?.access_token;
-  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  // Who is logged in? No session means go to the sign-in page.
-  useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data: d }) => {
-      if (d.session) setSession(d.session);
-      else router.replace("/login");
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, next) => {
-      if (next) setSession(next);
-      else router.replace("/login");
-    });
-    return () => sub.subscription.unsubscribe();
-  }, [router]);
-
-  // Is this person allowed on this restaurant's waiter screen?
-  useEffect(() => {
-    if (!token) return;
-    let cancelled = false;
-    apiFetch<Me>("/me", token)
-      .then((me) => {
-        if (cancelled) return;
-        const m = me.memberships.find((x) => x.restaurant_id === restaurantId);
-        if (!m || m.role === "kitchen") setDenied(true);
-        else {
-          setRole(m.role);
-          setName(m.name);
-        }
-      })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Something went wrong."));
-    return () => {
-      cancelled = true;
-    };
-  }, [token, restaurantId]);
-
-  // Load the order list now, and again whenever reloadKey changes.
-  useEffect(() => {
-    if (!token || !role) return;
-    let cancelled = false;
-    apiFetch<StaffOrders>(`/restaurants/${restaurantId}/orders`, token)
-      .then((d) => {
-        if (cancelled) return;
-        setData(d);
-        setError(null);
-        setNow(Date.now());
-      })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Something went wrong."));
-    return () => {
-      cancelled = true;
-    };
-  }, [token, role, restaurantId, reloadKey]);
-
-  // Live updates: the database tells us when any order of this restaurant changes.
-  useEffect(() => {
-    const supabase = getSupabase();
-    if (!supabase || !role) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const channel = supabase
-      .channel(`orders:${restaurantId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` },
-        () => {
-          clearTimeout(timer);
-          timer = setTimeout(reload, 250); // several changes at once become one refresh
-        },
-      )
-      .subscribe((status) => setLive(status === "SUBSCRIBED"));
-    return () => {
-      clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, [restaurantId, role, reload]);
-
-  // Safety net: refresh every 15 seconds anyway, and keep the "x min ago" labels fresh.
-  useEffect(() => {
-    const id = setInterval(() => {
-      setReloadKey((k) => k + 1);
-      setNow(Date.now());
-    }, POLL_MS);
-    return () => clearInterval(id);
-  }, []);
-
-  const waiting = data?.orders.filter((o) => o.status === "placed").length ?? 0;
+  const waiting = by("placed").length;
   useEffect(() => {
     document.title = waiting > 0 ? `(${waiting}) New orders` : "Waiter";
   }, [waiting]);
 
-  async function move(order: StaffOrder, to: Move) {
-    if (!token) return;
-    setBusyId(order.id);
-    setError(null);
-    try {
-      await apiFetch(`/restaurants/${restaurantId}/orders/${order.id}/status`, token, {
-        method: "POST",
-        body: JSON.stringify({ status: to }),
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Something went wrong.");
-    }
-    reload();
-    setBusyId(null);
-  }
-
-  if (!getSupabase()) {
+  if (!configured) {
     return <main className="p-6 text-red-700">Login is not set up on this site yet.</main>;
   }
   if (denied) {
@@ -264,8 +140,7 @@ function WaiterView() {
     return <main className="p-6 text-gray-500">{error ?? "Loading orders… (the free server can take up to a minute to wake)"}</main>;
   }
 
-  const by = (...s: StaffOrder["status"][]) => data.orders.filter((o) => s.includes(o.status));
-  const common = { currency: data.currency, now, role, busyId, onMove: move, onEdit: (o: StaffOrder) => setEditingId(o.id) };
+  const common = { currency: data.currency, now, busyId, onMove: move, onEdit: (o: StaffOrder) => setEditingId(o.id) };
   const editing = data.orders.find((o) => o.id === editingId);
 
   return (
