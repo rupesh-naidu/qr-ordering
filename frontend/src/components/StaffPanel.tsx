@@ -60,22 +60,22 @@ export default function StaffPanel({
   }
 
   return (
-    <section className="mt-4 rounded border p-4">
-      <h3 className="font-semibold">Your team</h3>
-      <p className="text-sm text-gray-500">
+    <section className="card">
+      <h3 className="font-display text-lg font-bold">Your team</h3>
+      <p className="mt-1 text-sm text-muted">
         Staff must create their own account first (on the sign-in page). Then add them here by
         email.
       </p>
 
-      <ul className="mt-3 divide-y text-sm">
-        {staff === null && <li className="py-2 text-gray-500">Loading…</li>}
-        {staff?.length === 0 && <li className="py-2 text-gray-500">No staff yet.</li>}
+      <ul className="mt-3 divide-y divide-line text-sm">
+        {staff === null && <li className="py-2 text-muted">Loading…</li>}
+        {staff?.length === 0 && <li className="py-2 text-muted">No staff yet. Add your first waiter or kitchen account below.</li>}
         {staff?.map((m) => (
-          <li key={m.user_id} className="flex items-center justify-between py-2">
-            <span>
-              {m.email} <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs">{m.role}</span>
+          <li key={m.user_id} className="flex items-center justify-between gap-3 py-3">
+            <span className="min-w-0 break-all">
+              {m.email} <span className="chip ml-2 bg-brand-tint text-brand-deep">{m.role}</span>
             </span>
-            <button onClick={() => remove(m)} className="text-red-600 underline">
+            <button onClick={() => remove(m)} className="shrink-0 text-sm font-medium text-nonveg underline underline-offset-2">
               Remove
             </button>
           </li>
@@ -89,12 +89,12 @@ export default function StaffPanel({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="staff@example.com"
-          className="min-w-0 flex-1 rounded border px-3 py-2 text-sm"
+          className="field min-w-0 flex-1"
         />
         <select
           value={role}
           onChange={(e) => setRole(e.target.value as "waiter" | "kitchen")}
-          className="rounded border px-2 py-2 text-sm"
+          className="field w-auto"
         >
           <option value="waiter">Waiter</option>
           <option value="kitchen">Kitchen</option>
@@ -102,13 +102,13 @@ export default function StaffPanel({
         <button
           type="submit"
           disabled={busy}
-          className="rounded bg-black px-4 py-2 text-sm text-white disabled:opacity-50"
+          className="btn btn-primary h-11"
         >
           Add
         </button>
       </form>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="alert alert-error mt-3">{error}</p>}
     </section>
   );
 }

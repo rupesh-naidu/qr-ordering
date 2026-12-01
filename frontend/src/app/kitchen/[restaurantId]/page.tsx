@@ -1,21 +1,16 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useStaffOrders, type Move } from "@/lib/useStaffOrders";
+import Plate from "@/components/Plate";
+import StaffBar, { ScreenMessage } from "@/components/StaffBar";
 import type { StaffOrder } from "@/lib/api";
 
 const KITCHEN_ROLES = ["kitchen", "owner"] as const;
 
 function minutesSince(iso: string | null, fallback: string, now: number): number {
   return Math.max(0, Math.floor((now - new Date(iso ?? fallback).getTime()) / 60000));
-}
-
-function waitTone(mins: number): string {
-  if (mins >= 20) return "border-red-500 bg-red-50";
-  if (mins >= 10) return "border-amber-400 bg-amber-50";
-  return "bg-white";
 }
 
 function Ticket({
@@ -31,32 +26,40 @@ function Ticket({
 }) {
   const mins = minutesSince(order.accepted_at, order.created_at, now);
   const cooking = order.status === "preparing";
+  const overdue = mins >= 20;
+  const slow = mins >= 10;
+  const stripe = cooking ? "border-l-brand" : overdue ? "border-l-nonveg" : "border-l-saffron";
   return (
-    <li className={`rounded-lg border-2 p-3 ${cooking ? "border-blue-500 bg-blue-50" : waitTone(mins)}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-lg font-bold">
-          #{order.order_number} · Table {order.table}
-        </h3>
-        <span className="text-sm text-gray-600">
-          {cooking ? "Cooking · " : "Waiting "}
-          {mins} min
-        </span>
+    <li className={`flex flex-col rounded-2xl border border-l-8 border-line bg-surface p-4 ${stripe}`}>
+      <div className="flex items-start gap-3">
+        <Plate number={order.table} />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display text-2xl font-bold leading-tight">#{order.order_number}</h3>
+          <p className={`text-sm font-medium ${cooking ? "text-brand" : overdue ? "text-nonveg" : slow ? "text-saffron-ink" : "text-muted"}`}>
+            {cooking ? "Cooking" : "Waiting"} {mins} min
+          </p>
+        </div>
       </div>
-      <ul className="mt-2 space-y-1 text-base">
+      <ul className="mt-4 flex-1 space-y-2 text-lg">
         {order.items.map((i, n) => (
-          <li key={n}>
-            <strong className="mr-1 text-lg">{i.quantity} ×</strong>
+          <li key={n} className="leading-snug">
+            <span className="mr-2 font-display text-xl font-bold">{i.quantity} ×</span>
             {i.name}
-            {i.label && <span className="text-gray-600"> ({i.label})</span>}
-            {i.note && <span className="block pl-7 text-sm font-medium text-red-700">⚠ {i.note}</span>}
+            {i.label && <span className="text-muted"> ({i.label})</span>}
+            {i.note && (
+              <span className="mt-0.5 block pl-9 text-base font-semibold text-nonveg">
+                <span aria-hidden>⚠ </span>
+                {i.note}
+              </span>
+            )}
           </li>
         ))}
       </ul>
-      {order.note && <p className="mt-2 rounded bg-white/80 p-2 text-sm font-medium italic text-red-700">“{order.note}”</p>}
+      {order.note && <p className="mt-3 rounded-xl bg-alert-tint p-3 font-medium italic text-nonveg">“{order.note}”</p>}
       <button
         disabled={busy}
         onClick={() => onMove(order, cooking ? "ready" : "preparing")}
-        className={`mt-3 w-full rounded-lg py-3 text-base font-semibold text-white disabled:opacity-40 ${cooking ? "bg-green-700" : "bg-blue-700"}`}
+        className={`btn btn-lg mt-4 h-14 w-full text-lg ${cooking ? "btn-dark" : "btn-primary"}`}
       >
         {cooking ? "Mark ready" : "Start preparing"}
       </button>
@@ -97,115 +100,109 @@ function KitchenView() {
     document.title = toStart > 0 ? `(${toStart}) Kitchen` : "Kitchen";
   }, [toStart]);
 
-  if (!configured) return <main className="p-6 text-red-700">Login is not set up on this site yet.</main>;
-  if (denied) {
-    return (
-      <main className="mx-auto max-w-md p-6">
-        <p className="rounded bg-red-50 p-4 text-red-800">You do not have access to this screen.</p>
-        <Link href="/dashboard" className="mt-3 inline-block underline">
-          Back to the dashboard
-        </Link>
-      </main>
-    );
-  }
+  if (!configured) return <ScreenMessage title="Login is not set up" body="The Supabase settings are missing on this site." />;
+  if (denied) return <ScreenMessage title="You do not have access to this screen." backToDashboard />;
   if (!role || !data) {
-    return <main className="p-6 text-gray-500">{error ?? "Loading orders… (the free server can take up to a minute to wake)"}</main>;
+    return (
+      <ScreenMessage
+        title={error ? "Could not load orders" : "Loading orders…"}
+        body={error ?? "The free server can take up to a minute to wake after a quiet spell."}
+      />
+    );
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-4 pb-16">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <Link href="/dashboard" className="text-sm text-gray-500 underline">
-            Dashboard
-          </Link>
-          <h1 className="text-xl font-bold">{name}: kitchen</h1>
+    <>
+      <StaffBar title={name} screen="Kitchen" live={live} />
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-5">
+        <div className="inline-flex rounded-xl bg-line/70 p-1" role="tablist">
+          {(["queue", "batch"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`rounded-lg px-5 py-2 text-sm font-semibold ${tab === t ? "bg-surface shadow-sm" : "text-muted"}`}
+            >
+              {t === "queue" ? `Queue (${active.length})` : "Batch view"}
+            </button>
+          ))}
         </div>
-        <span className={`rounded-full px-3 py-1 text-xs ${live ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>
-          {live ? "Live" : "Refreshing every 15 s"}
-        </span>
-      </header>
 
-      <div className="mt-4 flex gap-2" role="tablist">
-        {(["queue", "batch"] as const).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={`rounded-full border px-4 py-1.5 text-sm ${tab === t ? "bg-black text-white" : "bg-white"}`}
-          >
-            {t === "queue" ? `Queue (${active.length})` : "Batch view"}
-          </button>
-        ))}
-      </div>
+        {error && <p className="alert alert-error mt-4">{error}</p>}
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-
-      {tab === "queue" ? (
-        <>
-          {active.length === 0 ? (
-            <p className="mt-6 text-gray-400">Nothing to cook right now. New accepted orders appear here by themselves.</p>
-          ) : (
-            <ul className="mt-4 space-y-3">
-              {active.map((o) => (
-                <Ticket key={o.id} order={o} now={now} busy={busyId === o.id} onMove={move} />
-              ))}
-            </ul>
-          )}
-
-          <section className="mt-8">
-            <h2 className="text-lg font-semibold">
-              Ready, waiting for the waiter <span className="text-sm font-normal text-gray-500">({ready.length})</span>
-            </h2>
-            {ready.length === 0 ? (
-              <p className="mt-1 text-sm text-gray-400">Nothing here.</p>
+        {tab === "queue" ? (
+          <>
+            {active.length === 0 ? (
+              <p className="mt-6 rounded-2xl border border-dashed border-line p-8 text-center text-muted">
+                Nothing to cook right now. Accepted orders appear here by themselves.
+              </p>
             ) : (
-              <ul className="mt-2 divide-y rounded border bg-white text-sm">
-                {ready.map((o) => (
-                  <li key={o.id} className="p-2">
-                    #{o.order_number} · Table {o.table}
+              <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {active.map((o) => (
+                  <Ticket key={o.id} order={o} now={now} busy={busyId === o.id} onMove={move} />
+                ))}
+              </ul>
+            )}
+
+            <section className="mt-10">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                Ready, waiting for the waiter <span className="chip bg-line text-muted">{ready.length}</span>
+              </h2>
+              {ready.length === 0 ? (
+                <p className="mt-2 text-sm text-muted">Nothing here.</p>
+              ) : (
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {ready.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2 rounded-xl border border-line bg-surface py-1.5 pl-1.5 pr-3">
+                      <Plate number={o.table} size="sm" />
+                      <span className="font-display font-semibold">#{o.order_number}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        ) : (
+          <section className="mt-5">
+            <p className="text-sm text-muted">Everything accepted or being prepared, added up, so you can cook in batches.</p>
+            {batch.length === 0 ? (
+              <p className="mt-4 rounded-2xl border border-dashed border-line p-8 text-center text-muted">Nothing to cook right now.</p>
+            ) : (
+              <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                {batch.map((b) => (
+                  <li key={b.key} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+                    <span className="flex h-14 min-w-14 items-center justify-center rounded-xl bg-ink px-2 font-display text-3xl font-bold text-white">
+                      {b.total}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-lg font-semibold leading-snug">
+                        {b.name}
+                        {b.label && <span className="font-normal text-muted"> ({b.label})</span>}
+                      </p>
+                      <p className="mt-1 text-sm text-muted">
+                        {b.from.map((f, n) => (
+                          <span key={n} className="mr-3 inline-block">
+                            #{f.number} × {f.qty}
+                            {f.note && <span className="font-medium text-nonveg"> ⚠ {f.note}</span>}
+                          </span>
+                        ))}
+                      </p>
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
           </section>
-        </>
-      ) : (
-        <section className="mt-4">
-          <p className="text-sm text-gray-500">Everything accepted or being prepared, added up, so you can cook in batches.</p>
-          {batch.length === 0 ? (
-            <p className="mt-4 text-gray-400">Nothing to cook right now.</p>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {batch.map((b) => (
-                <li key={b.key} className="rounded-lg border bg-white p-3">
-                  <p className="text-lg font-semibold">
-                    <span className="mr-2 rounded bg-black px-2 py-0.5 text-white">{b.total}</span>
-                    {b.name}
-                    {b.label && <span className="font-normal text-gray-600"> ({b.label})</span>}
-                  </p>
-                  <p className="mt-1 text-sm text-gray-600">
-                    {b.from.map((f, n) => (
-                      <span key={n} className="mr-3 inline-block">
-                        #{f.number} × {f.qty}
-                        {f.note && <span className="text-red-700"> ⚠ {f.note}</span>}
-                      </span>
-                    ))}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-    </main>
+        )}
+      </main>
+    </>
   );
 }
 
 export default function KitchenPage() {
   return (
-    <Suspense fallback={<main className="p-6 text-gray-500">Loading…</main>}>
+    <Suspense fallback={<main className="p-6 text-muted">Loading…</main>}>
       <KitchenView />
     </Suspense>
   );

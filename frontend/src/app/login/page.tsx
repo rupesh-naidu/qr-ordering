@@ -48,16 +48,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto max-w-sm p-6">
-      <h1 className="text-2xl font-bold">
-        {mode === "signin" ? "Sign in" : "Create an account"}
-      </h1>
-      <p className="mt-1 text-sm text-gray-500">
-        For restaurant owners and staff. Customers never need an account.
-      </p>
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-5 py-10">
+      <h1 className="font-display text-3xl font-bold leading-tight">{mode === "signin" ? "Sign in" : "Create an account"}</h1>
+      <p className="mt-2 text-muted">For restaurant owners and staff. Guests never need an account.</p>
 
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
-        <label className="block text-sm">
+      <form onSubmit={onSubmit} className="mt-7 space-y-4">
+        <label className="block text-sm font-medium">
           Email
           <input
             type="email"
@@ -65,10 +61,10 @@ export default function LoginPage() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border px-3 py-2"
+            className="field mt-1.5"
           />
         </label>
-        <label className="block text-sm">
+        <label className="block text-sm font-medium">
           Password
           <input
             type="password"
@@ -77,18 +73,14 @@ export default function LoginPage() {
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border px-3 py-2"
+            className="field mt-1.5"
           />
         </label>
 
-        {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
-        {notice && <p className="rounded bg-green-50 p-2 text-sm text-green-700">{notice}</p>}
+        {error && <p className="alert alert-error" role="alert">{error}</p>}
+        {notice && <p className="alert alert-ok" role="status">{notice}</p>}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded bg-black px-3 py-2 text-white disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy} className="btn btn-primary btn-lg w-full">
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Sign up"}
         </button>
       </form>
@@ -100,7 +92,7 @@ export default function LoginPage() {
           setError(null);
           setNotice(null);
         }}
-        className="mt-4 text-sm text-gray-600 underline"
+        className="mt-5 self-start text-sm font-medium text-brand underline underline-offset-2"
       >
         {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
       </button>

@@ -91,44 +91,44 @@ export default function OrderEditor({
   const categories = [...new Set((menu ?? []).map((m) => m.category))];
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end bg-ink/50 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Edit order"
-        className="mx-auto max-h-[90vh] w-full max-w-lg overflow-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl"
+        className="mx-auto max-h-[90vh] w-full max-w-lg overflow-auto animate-rise rounded-t-3xl bg-surface p-5 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">
+          <h2 className="font-display text-xl font-bold">
             Edit order #{order.order_number} · Table {order.table}
           </h2>
-          <button onClick={onClose} className="rounded border px-3 py-1 text-sm">
+          <button onClick={onClose} className="rounded-full px-3 py-1.5 text-sm font-medium text-brand">
             Close
           </button>
         </div>
-        <p className="mt-1 text-xs text-gray-500">The guest will see what you changed.</p>
+        <p className="mt-1 text-sm text-muted">The guest will see what you changed.</p>
 
-        <ul className="mt-3 divide-y">
+        <ul className="mt-3 divide-y divide-line">
           {lines.map((l) => (
-            <li key={key(l)} className="flex items-center justify-between gap-3 py-2">
+            <li key={key(l)} className="flex items-center justify-between gap-3 py-3">
               <div className="text-sm">
                 <p className="font-medium">
                   {l.name}
-                  {l.label && <span className="text-gray-500"> ({l.label})</span>}
+                  {l.label && <span className="text-muted"> ({l.label})</span>}
                 </p>
-                <p className="text-gray-500">
+                <p className="text-muted">
                   {formatMoney(l.price, currency)} each{l.note && ` · ${l.note}`}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <button aria-label={`One less ${l.name}`} onClick={() => setQty(l, l.quantity - 1)} className="h-8 w-8 rounded-full border text-lg leading-none">
+                <button aria-label={`One less ${l.name}`} onClick={() => setQty(l, l.quantity - 1)} className="h-9 w-9 rounded-full border border-line bg-surface text-lg leading-none">
                   −
                 </button>
-                <span className="w-6 text-center text-sm">{l.quantity}</span>
-                <button aria-label={`One more ${l.name}`} onClick={() => setQty(l, l.quantity + 1)} className="h-8 w-8 rounded-full border text-lg leading-none">
+                <span className="w-6 text-center font-display text-lg font-semibold">{l.quantity}</span>
+                <button aria-label={`One more ${l.name}`} onClick={() => setQty(l, l.quantity + 1)} className="h-9 w-9 rounded-full border border-line bg-surface text-lg leading-none">
                   +
                 </button>
-                <button aria-label={`Remove ${l.name}`} onClick={() => setQty(l, 0)} className="ml-1 text-sm text-red-700 underline">
+                <button aria-label={`Remove ${l.name}`} onClick={() => setQty(l, 0)} className="ml-1 text-sm font-medium text-nonveg underline underline-offset-2">
                   Remove
                 </button>
               </div>
@@ -141,7 +141,7 @@ export default function OrderEditor({
             value={pick}
             onChange={(e) => setPick(e.target.value)}
             aria-label="Add an item"
-            className="min-w-0 flex-1 rounded border p-2 text-sm"
+            className="field min-w-0 flex-1"
             disabled={!menu}
           >
             <option value="">{menu ? "Add an item…" : "Loading menu…"}</option>
@@ -158,21 +158,21 @@ export default function OrderEditor({
               </optgroup>
             ))}
           </select>
-          <button onClick={add} disabled={!pick} className="rounded border px-3 text-sm disabled:opacity-40">
+          <button onClick={add} disabled={!pick} className="btn btn-secondary h-11">
             Add
           </button>
         </div>
 
-        <p className="mt-3 flex justify-between font-semibold">
+        <p className="mt-4 flex items-baseline justify-between border-t border-dashed border-line pt-4 text-lg font-medium">
           <span>New total</span>
-          <span>{formatMoney(total, currency)}</span>
+          <span className="font-display text-2xl font-bold">{formatMoney(total, currency)}</span>
         </p>
-        {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p className="alert alert-error mt-3">{error}</p>}
 
         <button
           onClick={save}
           disabled={!dirty || busy}
-          className="mt-3 w-full rounded-lg bg-black py-3 font-medium text-white disabled:opacity-40"
+          className="btn btn-primary btn-lg mt-4 w-full"
         >
           {busy ? "Saving…" : "Save changes"}
         </button>

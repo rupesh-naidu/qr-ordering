@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Plate from "@/components/Plate";
 import { apiFetch, ApiError, type TableInfo } from "@/lib/api";
 
 export default function TablesPanel({
@@ -54,25 +55,25 @@ export default function TablesPanel({
   }
 
   return (
-    <section className="mt-4 rounded border p-4">
-      <h3 className="font-semibold">Tables</h3>
-      <p className="mt-1 text-sm text-gray-500">
+    <section className="card">
+      <h3 className="font-display text-lg font-bold">Tables</h3>
+      <p className="mt-1 text-sm text-muted">
         Each table gets its own secret link and QR code. Print them, cut them out and put one on each table.
       </p>
       {tables && tables.length > 0 && (
-        <Link href={`/print/${restaurantId}`} className="mt-2 inline-block rounded bg-black px-3 py-1.5 text-sm text-white">
+        <Link href={`/print/${restaurantId}`} className="btn btn-primary mt-3">
           Print QR codes
         </Link>
       )}
 
       <form
-        className="mt-3 flex items-center gap-2"
+        className="mt-4 flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           run(base, { method: "PUT", body: JSON.stringify({ count }) });
         }}
       >
-        <label className="text-sm" htmlFor="table-count">
+        <label className="text-sm font-medium" htmlFor="table-count">
           Number of tables
         </label>
         <input
@@ -82,25 +83,25 @@ export default function TablesPanel({
           max={100}
           value={count}
           onChange={(e) => setCount(Number(e.target.value))}
-          className="w-20 rounded border px-2 py-1 text-sm"
+          className="field w-20"
         />
-        <button disabled={busy} className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-40">
+        <button disabled={busy} className="btn btn-secondary h-11">
           {tables && tables.length > 0 ? "Add tables" : "Set up tables"}
         </button>
       </form>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="alert alert-error mt-3">{error}</p>}
 
       {tables && tables.length > 0 && (
-        <ul className="mt-3 divide-y text-sm">
+        <ul className="mt-4 divide-y divide-line text-sm">
           {tables.map((t) => (
-            <li key={t.table_number} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="font-medium">Table {t.table_number}</span>
-              <span className="flex gap-3">
-                <a href={t.path} target="_blank" rel="noreferrer" className="underline">
+            <li key={t.table_number} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+              <Plate number={t.table_number} size="sm" />
+              <span className="flex gap-4">
+                <a href={t.path} target="_blank" rel="noreferrer" className="font-medium text-brand underline underline-offset-2">
                   Open
                 </a>
-                <button onClick={() => copy(t)} className="underline">
+                <button onClick={() => copy(t)} className="font-medium text-brand underline underline-offset-2">
                   {copied === t.table_number ? "Copied" : "Copy link"}
                 </button>
                 <button
@@ -109,7 +110,7 @@ export default function TablesPanel({
                     if (window.confirm(`Make a new link for table ${t.table_number}? The old QR code will stop working.`))
                       run(`${base}/${t.table_number}/regenerate`, { method: "POST" });
                   }}
-                  className="text-red-700 underline"
+                  className="font-medium text-nonveg underline underline-offset-2"
                 >
                   New link
                 </button>

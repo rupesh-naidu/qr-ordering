@@ -42,13 +42,13 @@ export default function CreateRestaurant({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 rounded border p-4">
-      <h2 className="text-lg font-semibold">Set up your restaurant</h2>
-      <p className="text-sm text-gray-500">
+    <form onSubmit={onSubmit} className="card space-y-4">
+      <h2 className="font-display text-xl font-bold">Set up your restaurant</h2>
+      <p className="text-sm text-muted">
         You will be its owner. You can add waiters and kitchen staff afterwards.
       </p>
 
-      <label className="block text-sm">
+      <label className="block text-sm font-medium">
         Restaurant name
         <input
           required
@@ -59,12 +59,12 @@ export default function CreateRestaurant({
             setName(e.target.value);
             if (!slugEdited) setSlug(toSlug(e.target.value));
           }}
-          className="mt-1 w-full rounded border px-3 py-2"
+          className="field mt-1.5"
           placeholder="Spice Garden"
         />
       </label>
 
-      <label className="block text-sm">
+      <label className="block text-sm font-medium">
         Web address
         <input
           required
@@ -77,20 +77,20 @@ export default function CreateRestaurant({
             setSlug(e.target.value.toLowerCase());
             setSlugEdited(true);
           }}
-          className="mt-1 w-full rounded border px-3 py-2"
+          className="field mt-1.5"
           placeholder="spice-garden"
         />
-        <span className="mt-1 block text-xs text-gray-500">
+        <span className="mt-1 block text-xs font-normal text-muted">
           Customers will open …/r/{slug || "your-name"}
         </span>
       </label>
 
-      {error && <p className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="alert alert-error">{error}</p>}
 
       <button
         type="submit"
         disabled={busy}
-        className="rounded bg-black px-4 py-2 text-white disabled:opacity-50"
+        className="btn btn-primary btn-lg"
       >
         {busy ? "Creating…" : "Create restaurant"}
       </button>

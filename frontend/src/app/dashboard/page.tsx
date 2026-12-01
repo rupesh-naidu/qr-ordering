@@ -78,72 +78,76 @@ export default function DashboardPage() {
 
   if (!configured) {
     return (
-      <main className="mx-auto max-w-md p-6">
-        <p className="rounded bg-red-50 p-3 text-sm text-red-700">
-          Login is not set up yet: the Supabase settings are missing on this site.
-        </p>
+      <main className="mx-auto max-w-md px-5 pt-16">
+        <h1 className="font-display text-2xl font-bold">Login is not set up</h1>
+        <p className="mt-2 text-muted">The Supabase settings are missing on this site.</p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-6">
+    <main className="mx-auto max-w-4xl px-5 pb-20 pt-8">
       <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Dashboard</h1>
-          <p className="text-sm text-gray-500">{session?.user.email ?? "…"}</p>
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-bold">Dashboard</h1>
+          <p className="mt-0.5 truncate text-sm text-muted">{session?.user.email ?? "…"}</p>
         </div>
-        <button onClick={signOut} className="rounded border px-3 py-1 text-sm">
+        <button onClick={signOut} className="btn btn-secondary">
           Sign out
         </button>
       </header>
 
       {!me && !error && (
-        <p className="mt-6 text-gray-500">
-          {slow
-            ? "Waking up the server. The free plan can take up to a minute after a quiet spell…"
-            : "Loading…"}
-        </p>
+        <div className="mt-8 space-y-4" aria-busy="true">
+          <div className="h-36 animate-pulse rounded-2xl bg-line" />
+          <p className="text-sm text-muted" role="status">
+            {slow ? "Waking up the server. The free plan can take up to a minute after a quiet spell…" : "Loading…"}
+          </p>
+        </div>
       )}
 
       {error && (
-        <div className="mt-6 rounded bg-red-50 p-3 text-sm text-red-700">
+        <div className="alert alert-error mt-6">
           {error}{" "}
-          <button onClick={reload} className="underline">
+          <button onClick={reload} className="font-semibold underline">
             Try again
           </button>
         </div>
       )}
 
       {me && token && (
-        <div className="mt-6 space-y-6">
+        <div className="mt-8 space-y-10">
           {me.memberships.length === 0 && <CreateRestaurant token={token} onCreated={reload} />}
 
           {me.memberships.map((m) => (
-            <div key={m.restaurant_id}>
-              <div className="rounded border p-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">{m.name}</h2>
-                  <span className="rounded bg-gray-100 px-2 py-0.5 text-xs">{m.role}</span>
+            <div key={m.restaurant_id} className="space-y-5">
+              <div className="card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl font-bold">{m.name}</h2>
+                  <span className="chip bg-brand-tint text-brand-deep">{m.role}</span>
                 </div>
-                <p className="mt-1 text-sm text-gray-500">/r/{m.slug}</p>
-                <p className="mt-2 text-sm">{ROLE_HINT[m.role]}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <p className="mt-1 text-sm text-muted">/r/{m.slug}</p>
+                <p className="mt-3">{ROLE_HINT[m.role]}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
                   {(m.role === "waiter" || m.role === "owner") && (
-                    <Link href={`/waiter/${m.restaurant_id}`} className="rounded bg-black px-3 py-1.5 text-sm text-white">
+                    <Link href={`/waiter/${m.restaurant_id}`} className="btn btn-primary btn-lg">
                       Open waiter screen
                     </Link>
                   )}
                   {(m.role === "kitchen" || m.role === "owner") && (
-                    <Link href={`/kitchen/${m.restaurant_id}`} className="rounded bg-black px-3 py-1.5 text-sm text-white">
+                    <Link href={`/kitchen/${m.restaurant_id}`} className="btn btn-primary btn-lg">
                       Open kitchen screen
                     </Link>
                   )}
                 </div>
               </div>
               {m.role === "owner" && <MenuPanel restaurantId={m.restaurant_id} token={token} />}
-              {m.role === "owner" && <TablesPanel restaurantId={m.restaurant_id} token={token} />}
-              {m.role === "owner" && <StaffPanel restaurantId={m.restaurant_id} token={token} />}
+              {m.role === "owner" && (
+                <div className="grid items-start gap-5 md:grid-cols-2">
+                  <TablesPanel restaurantId={m.restaurant_id} token={token} />
+                  <StaffPanel restaurantId={m.restaurant_id} token={token} />
+                </div>
+              )}
             </div>
           ))}
         </div>

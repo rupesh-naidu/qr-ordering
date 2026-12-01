@@ -79,3 +79,46 @@ select {
     transition: none !important;
   }
 }
+
+/* Shared building blocks for the staff screens and forms. */
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface p-5;
+  }
+  .btn {
+    @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-lg {
+    @apply h-12 text-base;
+  }
+  .btn-primary {
+    @apply bg-brand text-white hover:bg-brand-deep active:bg-brand-deep;
+  }
+  .btn-dark {
+    @apply bg-ink text-white hover:bg-black;
+  }
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-brand-tint;
+  }
+  .btn-danger {
+    @apply border border-nonveg/40 bg-surface text-nonveg hover:bg-alert-tint;
+  }
+  .field {
+    @apply h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-base placeholder:text-muted/70;
+  }
+  .alert {
+    @apply rounded-xl p-3 text-sm;
+  }
+  .alert-error {
+    @apply bg-alert-tint text-nonveg;
+  }
+  .alert-warn {
+    @apply bg-saffron-tint text-saffron-ink;
+  }
+  .alert-ok {
+    @apply bg-brand-tint text-brand-deep;
+  }
+  .chip {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold;
+  }
+}

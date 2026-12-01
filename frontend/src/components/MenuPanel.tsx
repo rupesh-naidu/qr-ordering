@@ -12,9 +12,9 @@ import {
 } from "@/lib/api";
 
 function IssueList({ issues, tone }: { issues: MenuIssue[]; tone: "red" | "amber" }) {
-  const box = tone === "red" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-800";
+  const box = tone === "red" ? "alert-error" : "alert-warn";
   return (
-    <ul className={`mt-3 space-y-1 rounded p-3 text-sm ${box}`}>
+    <ul className={`alert mt-3 space-y-1 ${box}`}>
       {issues.map((i, n) => (
         <li key={n}>
           {i.row ? <strong>Row {i.row}{i.column ? `, ${i.column}` : ""}: </strong> : null}
@@ -26,9 +26,9 @@ function IssueList({ issues, tone }: { issues: MenuIssue[]; tone: "red" | "amber
 }
 
 const BADGE: Record<string, string> = {
-  new: "bg-green-100 text-green-800",
-  changed: "bg-blue-100 text-blue-800",
-  same: "bg-gray-100 text-gray-600",
+  new: "bg-brand-tint text-brand-deep",
+  changed: "bg-saffron-tint text-saffron-ink",
+  same: "bg-line text-muted",
 };
 
 export default function MenuPanel({
@@ -103,14 +103,14 @@ export default function MenuPanel({
   for (const d of saved?.dishes ?? []) byCategory.set(d.category, [...(byCategory.get(d.category) ?? []), d]);
 
   return (
-    <section className="mt-4 rounded border p-4">
-      <h3 className="font-semibold">Menu</h3>
-      <p className="mt-1 text-sm text-gray-500">
+    <section className="card">
+      <h3 className="font-display text-lg font-bold">Menu</h3>
+      <p className="mt-1 text-sm text-muted">
         Fill in the Excel template, then upload it. You will see a preview before anything is saved.
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <a href={`${API_URL}/menu-template.xlsx`} className="rounded border px-3 py-1 text-sm underline">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <a href={`${API_URL}/menu-template.xlsx`} className="btn btn-secondary">
           Download template
         </a>
         <input
@@ -123,23 +123,23 @@ export default function MenuPanel({
             setNotice(null);
             setError(null);
           }}
-          className="text-sm"
+          className="min-w-0 text-sm file:mr-3 file:h-10 file:cursor-pointer file:rounded-xl file:border file:border-line file:bg-surface file:px-4 file:text-sm file:font-semibold"
         />
         <button
           onClick={check}
           disabled={!file || busy !== null}
-          className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-40"
+          className="btn btn-primary"
         >
           {busy === "check" ? "Checking…" : "Check file"}
         </button>
       </div>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p className="mt-3 rounded bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {error && <p className="alert alert-error mt-3">{error}</p>}
+      {notice && <p className="alert alert-ok mt-3">{notice}</p>}
 
       {preview && preview.errors.length > 0 && (
         <>
-          <p className="mt-3 text-sm font-medium text-red-700">
+          <p className="mt-3 text-sm font-medium text-nonveg">
             Nothing was saved. Fix these in Excel, then choose the file again.
           </p>
           <IssueList issues={preview.errors} tone="red" />
@@ -154,7 +154,7 @@ export default function MenuPanel({
             <strong>{preview.plan.summary.same}</strong> unchanged
             {preview.plan.summary.hidden > 0 && (
               <>
-                , <strong className="text-amber-700">{preview.plan.summary.hidden} will be hidden</strong>
+                , <strong className="text-saffron-ink">{preview.plan.summary.hidden} will be hidden</strong>
               </>
             )}
             .
@@ -164,50 +164,50 @@ export default function MenuPanel({
               .filter((d) => d.status !== "same")
               .map((d) => (
                 <li key={d.name}>
-                  <span className={`mr-2 rounded px-1.5 py-0.5 text-xs ${BADGE[d.status]}`}>{d.status}</span>
+                  <span className={`chip mr-2 ${BADGE[d.status]}`}>{d.status}</span>
                   {d.name}
-                  {d.changes.length > 0 && <span className="text-gray-500"> ({d.changes.join("; ")})</span>}
+                  {d.changes.length > 0 && <span className="text-muted"> ({d.changes.join("; ")})</span>}
                 </li>
               ))}
             {preview.plan.hidden.map((name) => (
               <li key={`h-${name}`}>
-                <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">hide</span>
-                {name} <span className="text-gray-500">(not in the file, guests will not see it)</span>
+                <span className="chip mr-2 bg-saffron-tint text-saffron-ink">hide</span>
+                {name} <span className="text-muted">(not in the file, guests will not see it)</span>
               </li>
             ))}
           </ul>
           <button
             onClick={apply}
             disabled={busy !== null}
-            className="mt-3 rounded bg-green-700 px-3 py-1 text-sm text-white disabled:opacity-40"
+            className="btn btn-primary mt-3"
           >
             {busy === "apply" ? "Saving…" : "Save this menu"}
           </button>
         </div>
       )}
 
-      <div className="mt-5 border-t pt-3">
-        <h4 className="text-sm font-semibold">Current menu</h4>
-        {!saved && !error && <p className="mt-1 text-sm text-gray-500">Loading…</p>}
+      <div className="mt-6 border-t border-line pt-4">
+        <h4 className="font-display font-bold">Current menu</h4>
+        {!saved && !error && <p className="mt-1 text-sm text-muted">Loading…</p>}
         {saved && saved.dishes.length === 0 && (
-          <p className="mt-1 text-sm text-gray-500">No dishes yet. Upload your first menu above.</p>
+          <p className="mt-1 text-sm text-muted">No dishes yet. Download the template, fill it in, and upload it above.</p>
         )}
         {[...byCategory.entries()].map(([cat, dishes]) => (
           <div key={cat} className="mt-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{cat}</p>
+            <p className="text-sm font-semibold text-brand-deep">{cat}</p>
             <ul className="mt-1 space-y-1 text-sm">
               {dishes.map((d) => (
-                <li key={d.id} className={d.is_available ? "" : "text-gray-400 line-through"}>
+                <li key={d.id} className={d.is_available ? "" : "text-muted line-through"}>
                   {d.name}
                   {d.is_bestseller && " ★"}
-                  <span className="text-gray-500">
+                  <span className="text-muted">
                     {" "}
                     {d.variants
                       .filter((v) => v.is_available || !d.is_available)
                       .map((v) => `${v.label ? v.label + " " : ""}${formatMoney(v.price, saved?.currency ?? "INR")}`)
                       .join(" · ")}
                   </span>
-                  {d.allergens === null && <span className="ml-2 text-xs text-amber-700">allergens unknown</span>}
+                  {d.allergens === null && <span className="ml-2 text-xs font-medium text-saffron-ink">allergens unknown</span>}
                   {!d.is_available && <span className="ml-2 text-xs">hidden</span>}
                 </li>
               ))}
