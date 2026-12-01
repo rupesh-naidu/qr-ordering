@@ -1,4 +1,4 @@
-# QR Dine-in Ordering Platform
+# TABLETAP Ordering Platform
 
 **Guests scan the QR code on their table, order from their phone, and watch the order move from the waiter to the kitchen to their table. No app, no account.**
 Restaurants set themselves up from an Excel sheet in minutes.
@@ -111,7 +111,7 @@ You need Docker Desktop and Node.js 20+.
 
 ```bash
 git clone <this-repo>
-cd qr-ordering
+cd tabletap
 docker compose up --build          # Postgres + API on http://localhost:8000
 docker compose exec backend python -m pytest -q     # 204 passed
 ```
