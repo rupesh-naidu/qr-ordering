@@ -33,7 +33,7 @@ def test_valid_token_for_user_without_restaurant(client, make_token):
     uid = uuid.uuid4()
     r = client.get("/me", headers=bearer(make_token(uid, "new@test.local")))
     assert r.status_code == 200
-    assert r.json() == {"id": str(uid), "email": "new@test.local", "memberships": []}
+    assert r.json() == {"id": str(uid), "email": "new@test.local", "can_create_restaurant": False, "memberships": []}
 
 
 def test_expired_token_rejected(client, make_token):
@@ -239,3 +239,39 @@ def test_keys_are_downloaded_and_used(client, make_token, signing_key, monkeypat
         server.shutdown()
         auth._jwks_client.cache_clear()
         get_settings.cache_clear()
+
+
+# ---------- owner invite list -------------------------------------------
+def test_uninvited_user_cannot_create_restaurant(client, make_user):
+    _, email, h = make_user("stranger", invited=False)
+    assert client.get("/me", headers=h).json()["can_create_restaurant"] is False
+    r = client.post("/restaurants", json={"name": "Sneaky", "slug": slug()}, headers=h)
+    assert r.status_code == 403
+    assert "invite" in r.json()["detail"]
+    assert client.get("/me", headers=h).json()["memberships"] == []
+
+
+def test_invite_is_case_insensitive_and_enables_creation(client, make_user):
+    from app import db
+
+    _, email, h = make_user("later", invited=False)
+    with db.get_conn() as conn:
+        conn.execute("insert into owner_invites (email) values (%s)", (email.lower(),))
+    try:
+        assert client.get("/me", headers=h).json()["can_create_restaurant"] is True
+        assert client.post("/restaurants", json={"name": "Okay", "slug": slug()}, headers=h).status_code == 201
+    finally:
+        with db.get_conn() as conn:
+            conn.execute("delete from owner_invites where email = %s", (email.lower(),))
+
+
+def test_invite_list_not_readable_by_browser_roles(local_db):
+    from app import db
+
+    with db.get_conn() as conn:
+        n = conn.execute(
+            "select count(*) as n from information_schema.role_table_grants "
+            "where table_name = 'owner_invites' and grantee in ('anon','authenticated')"
+        ).fetchone()["n"]
+        rls = conn.execute("select relrowsecurity from pg_class where relname = 'owner_invites'").fetchone()
+    assert n == 0 and rls["relrowsecurity"] is True

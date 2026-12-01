@@ -117,7 +117,24 @@ export default function DashboardPage() {
 
       {me && token && (
         <div className="mt-8 space-y-10">
-          {me.memberships.length === 0 && <CreateRestaurant token={token} onCreated={reload} />}
+          {me.memberships.length === 0 && me.can_create_restaurant && (
+            <CreateRestaurant token={token} onCreated={reload} />
+          )}
+          {me.memberships.length === 0 && !me.can_create_restaurant && (
+            <div className="card">
+              <h2 className="font-display text-2xl font-bold">You are signed in, but not part of a restaurant yet</h2>
+              <p className="mt-2">
+                If you work at a restaurant, ask your owner to add <strong>{me.email}</strong> to their team, then
+                refresh this page.
+              </p>
+              <p className="mt-2 text-muted">
+                If you want to set up your own restaurant, ask the platform owner to approve this email.
+              </p>
+              <button onClick={reload} className="btn btn-secondary mt-4">
+                Check again
+              </button>
+            </div>
+          )}
 
           {me.memberships.map((m) => (
             <div key={m.restaurant_id} className="space-y-5">

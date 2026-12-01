@@ -10,6 +10,7 @@ export type Membership = {
 export type Me = {
   id: string;
   email: string | null;
+  can_create_restaurant: boolean;
   memberships: Membership[];
 };
 

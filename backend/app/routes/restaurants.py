@@ -14,6 +14,17 @@ SLUG_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
+def is_invited(email: str | None) -> bool:
+    """True if this email is on the approved-owners list (case-insensitive)."""
+    if not email:
+        return False
+    with db.get_conn() as conn:
+        row = conn.execute(
+            "select 1 from owner_invites where email = lower(btrim(%s))", (email,)
+        ).fetchone()
+    return row is not None
+
+
 # ---------- Who am I? -------------------------------------------------
 @router.get("/me")
 def me(user: CurrentUser):
@@ -21,6 +32,7 @@ def me(user: CurrentUser):
     return {
         "id": str(user.id),
         "email": user.email,
+        "can_create_restaurant": is_invited(user.email),
         "memberships": [
             {
                 "restaurant_id": str(m.restaurant_id),
@@ -41,6 +53,11 @@ class RestaurantIn(BaseModel):
 
 @router.post("/restaurants", status_code=201)
 def create_restaurant(body: RestaurantIn, user: CurrentUser):
+    if not is_invited(user.email):
+        raise HTTPException(
+            403,
+            "Creating a restaurant needs an invite. Ask the platform owner to approve your email.",
+        )
     try:
         with db.get_conn() as conn:
             row = conn.execute(

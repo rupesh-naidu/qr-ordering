@@ -87,13 +87,17 @@ def local_db(client):
 def make_user(local_db, make_token):
     """Creates throw-away users. Returns (user_id, email, auth_header). Cleans up afterwards."""
     created: list[uuid.UUID] = []
+    emails: list[str] = []
 
-    def _make(prefix="user"):
+    def _make(prefix="user", invited=True):
         uid = uuid.uuid4()
         email = f"{prefix}.{uid.hex[:8]}@test.local"
         with db.get_conn() as conn:
             conn.execute("insert into auth.users (id, email) values (%s, %s)", (uid, email))
+            if invited:
+                conn.execute("insert into owner_invites (email) values (%s)", (email,))
         created.append(uid)
+        emails.append(email)
         return uid, email, {"Authorization": f"Bearer {make_token(uid, email)}"}
 
     yield _make
@@ -105,4 +109,5 @@ def make_user(local_db, make_token):
             (created,),
         )
         conn.execute("delete from restaurants where owner_id = any(%s)", (created,))
+        conn.execute("delete from owner_invites where email = any(%s)", (emails,))
         conn.execute("delete from auth.users where id = any(%s)", (created,))
