@@ -1,134 +1,157 @@
 # QR Dine-in Ordering Platform
 
-Multi-restaurant web app. A customer scans the table QR, sees that restaurant's menu, orders from the menu or a read-only AI bot, and a waiter confirms the order at the table before it reaches the kitchen.
+**Guests scan the QR code on their table, order from their phone, and watch the order move from the waiter to the kitchen to their table. No app, no account.**
+Restaurants set themselves up from an Excel sheet in minutes.
 
-**Stack:** Next.js (Vercel) · FastAPI (Render) · Supabase Postgres, Auth, Realtime · Groq or Gemini (swappable)
+<p>
+  <img src="docs/screenshots/guest-menu.png" width="220" alt="Guest menu on a phone">
+  <img src="docs/screenshots/guest-cart.png" width="220" alt="Cart">
+  <img src="docs/screenshots/guest-order-status.png" width="220" alt="Live order tracking">
+</p>
 
-**Order lifecycle:** `placed → accepted → preparing → ready → served` (side exits: `declined`, `cancelled`). The waiter can edit items while `placed`. After `accepted` the order is frozen.
+## The problem
 
----
+In a busy dine-in restaurant, orders travel through a waiter's memory, a paper slip and a shout across the kitchen.
+Items get missed, the kitchen cooks the same dish five separate times, and guests wait without knowing what is happening.
+Small restaurants rarely fix this, because the tools that do are built for large chains: they need hardware, installation, contracts and staff training.
 
-## Day 1: foundation
+## What this project does differently
 
-### Folder layout
+Most "QR menu" tools stop at showing a menu. Full restaurant software handles ordering but is heavy and expensive for a small place.
+This project is a small, complete ordering flow built around a few deliberate choices:
 
-```
-qr-ordering/
-├── docker-compose.yml        # Postgres + backend for local development
-├── .env.example
-├── db/
-│   ├── schema.sql            # all tables, order-number function, freeze + transition rules
-│   ├── seed.sql              # two sample restaurants with different menus
-│   └── smoke_test.sql        # proves the rules work (rolls back, leaves no data)
-├── backend/                  # FastAPI
-│   ├── app/{main,config,db}.py
-│   └── tests/test_health.py
-├── frontend_overrides/
-│   └── page.tsx              # replaces the default Next.js home page (step 4)
-└── frontend/                 # you create this in step 4
-```
-
-### Step 0: install and sign up (about 30 minutes)
-
-Install: Git, Docker Desktop, Node.js 20+, Python 3.11+ (only needed if you run the backend outside Docker).
-Create free accounts: GitHub, Supabase, Vercel, Render. (Groq / Google AI Studio keys can wait until Day 10.)
-
-### Step 1: put it in Git
-
-```bash
-cd qr-ordering
-git init
-git add .
-git commit -m "Day 1: database schema, backend skeleton, docker compose"
-```
-
-Create an empty repo on GitHub, then follow its "push an existing repository" instructions.
-
-### Step 2: start the database and backend
-
-```bash
-docker compose up --build
-```
-
-First start takes a few minutes. Docker runs `schema.sql` and `seed.sql` automatically the first time the database is created.
-
-Check it in a second terminal:
-
-```bash
-curl http://localhost:8000/health
-# {"status":"ok"}
-
-curl http://localhost:8000/health/db
-# {"status":"ok","database":"PostgreSQL 16...","restaurants":2,"missing_tables":[]}
-```
-
-Run the checks:
-
-```bash
-docker compose exec backend pytest -q                                   # 2 passed
-docker compose exec db psql -U postgres -d qrorder -f /smoke_test.sql   # ALL SMOKE TESTS PASSED
-```
-
-Want a fresh database? `docker compose down -v`, then `docker compose up`.
-
-### Step 3: look around the data
-
-```bash
-docker compose exec db psql -U postgres -d qrorder
-```
-
-```sql
-select slug, name from restaurants;
-
-select d.name, v.label, v.price / 100.0 as rupees
-from dishes d join dish_variants v on v.dish_id = d.id
-where d.restaurant_id = '11111111-1111-1111-1111-111111111111'
-order by d.name, v.price;
-```
-
-### Step 4: frontend hello-world
-
-```bash
-npx create-next-app@latest frontend --ts --tailwind --eslint --app --src-dir --import-alias "@/*"
-cp frontend_overrides/page.tsx frontend/src/app/page.tsx
-echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > frontend/.env.local
-cd frontend && npm run dev
-```
-
-Open http://localhost:3000. You should see two green ticks: backend running, database connected with 2 restaurants.
-
-### Step 5: Supabase project (the hosted database)
-
-1. supabase.com → New project. Pick the region closest to you, save the database password in a password manager.
-2. SQL Editor → paste all of `db/schema.sql` → Run. Then paste `db/seed.sql` → Run.
-3. Table Editor should show 12 tables, and `restaurants` should have 2 rows.
-4. Do **not** commit keys. Day 2 wires the connection string into the deployed backend.
-
-### Done when
-
-- [ ] `curl localhost:8000/health/db` returns `"status":"ok"` and 2 restaurants
-- [ ] `pytest` shows 2 passed
-- [ ] smoke test prints `ALL SMOKE TESTS PASSED`
-- [ ] http://localhost:3000 shows two green ticks
-- [ ] Supabase has the 12 tables and sample data
-- [ ] Everything is committed and pushed to GitHub
-
----
-
-## What the database already enforces (so bugs in app code can't break it)
-
-| Rule | How |
+| Common approach | This project |
 |---|---|
-| Order numbers are sequential per restaurant per day, even for simultaneous orders | `next_order_number()` uses an upsert that locks the counter row. Tested with 40 simultaneous calls: numbers 1 to 40, no duplicates |
-| Only legal status changes | Trigger rejects anything outside `placed → accepted/declined/cancelled`, `accepted → preparing → ready → served` |
-| Frozen after accept | Trigger rejects inserting, editing or deleting `order_items` unless the order is `placed` |
-| Cancel vs accept race | Backend uses `update ... where status = 'placed'`. Whoever runs second matches zero rows |
-| Every status change is logged | Trigger writes to `order_events` automatically |
-| One owner per restaurant | `restaurants.owner_id` is unique |
-| Prices never drift | Integer paise; `price_at_order` and dish name are copied into each order item |
-| Unknown allergens are not "no allergens" | `dishes.allergens` is `NULL` when unknown. The bot must say "ask staff" |
+| A QR code opens a static PDF or photo of the menu. The guest still calls the waiter. | The QR code opens a live menu where the guest orders, and the order reaches staff screens within seconds. |
+| Orders go straight to the kitchen, so wrong or unavailable items are only discovered later. | **A waiter confirms first.** They can edit or decline, and the guest sees exactly what changed. Only then does the kitchen see it. |
+| A changing order after cooking has started causes waste and arguments. | The order is **frozen once accepted**, enforced by the database, so the kitchen never cooks something that then changes. |
+| The kitchen sees one ticket per order. | A **batch view** adds up everything in progress ("5 x Chicken Biryani Half") so cooks can prepare in batches. |
+| Setting up a menu means a vendor onboarding call or typing every dish into a form. | The owner uploads an **Excel sheet**, sees a **preview of what will change**, then confirms. Dishes missing from a new file are hidden, not deleted, so history stays intact. |
+| Allergen data is guessed or absent. | **Allergens are never guessed.** A blank cell means "unknown" and the guest sees "Allergens not listed. Please ask staff", which is different from "none". |
+| One restaurant per installation. | **Multi-tenant from the start**: many restaurants share one deployment, fully separated by restaurant id and role checks. |
+| Security is added at the end. | Rules live **in the database** (triggers, row-level security) and **on the server**, backed by a 204-test suite that attacks the API. |
 
-## Coming next
+## Who uses it
 
-- **Day 2:** deploy to Vercel and Render, Supabase Auth, role policies (row-level security), foreign keys to `auth.users`
-- **Day 3:** Excel menu import with a validation preview
+| Who | What they can do |
+|---|---|
+| **Guest** (no login) | Scan the table QR, search and filter the menu (vegetarian, categories), see allergens, order, track the order live, cancel while it is still waiting for staff |
+| **Waiter** | See new orders, accept or decline, edit items before accepting, mark served |
+| **Kitchen** | First-in-first-out queue (turns amber, then red when an order waits too long), start and finish cooking, notes in red, batch view |
+| **Owner** | Upload the menu from Excel with a preview, manage tables and a printable QR sheet, add staff by email, regenerate a leaked QR |
+
+**Order lifecycle:** `placed -> accepted -> preparing -> ready -> served`, with `declined` and `cancelled` as exits.
+
+## Screenshots
+
+| Waiter: new orders | Kitchen: queue | Kitchen: batch view |
+|---|---|---|
+| <img src="docs/screenshots/waiter-new-orders.png" width="300"> | <img src="docs/screenshots/kitchen-queue.png" width="300"> | <img src="docs/screenshots/kitchen-batch.png" width="300"> |
+
+| Waiter edits an order | Owner dashboard | Printable QR sheet |
+|---|---|---|
+| <img src="docs/screenshots/waiter-edit-items.png" width="300"> | <img src="docs/screenshots/owner-dashboard.png" width="300"> | <img src="docs/screenshots/qr-sheet.png" width="300"> |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    G["Guest phone<br/>(scans table QR)"] -->|"menu, place order,<br/>track, cancel"| FE
+    S["Waiter / Kitchen / Owner<br/>(logged in)"] --> FE
+    FE["Next.js on Vercel"] -->|"REST + login token"| API["FastAPI on Render<br/>checks role on every request"]
+    FE -.->|"login"| AUTH["Supabase Auth"]
+    FE -.->|"live change signal"| RT["Supabase Realtime"]
+    API -->|"SQL"| DB[("Supabase Postgres<br/>rules, triggers, RLS")]
+    DB -.-> RT
+    AUTH -.->|"signs tokens"| API
+```
+
+- The **browser never writes to the database directly.** Every change goes through the API, which checks the
+  caller's role for that restaurant.
+- **Realtime is only a "something changed" signal.** The screens then re-read from the API, so the same permission
+  checks apply, and a 15-second refresh covers a dropped connection.
+- The guest has no login. Their **table QR holds a secret token**, and their **order id** is the key to view or cancel it.
+
+### Data model
+
+```mermaid
+erDiagram
+    restaurants ||--o{ restaurant_staff : "has"
+    restaurants ||--o{ tables : "has"
+    restaurants ||--o{ dishes : "has"
+    dishes ||--|{ dish_variants : "sizes and prices"
+    restaurants ||--o{ orders : "receives"
+    tables ||--o{ orders : "placed from"
+    orders ||--|{ order_items : "contains"
+    orders ||--o{ order_item_edits : "waiter changes"
+    orders ||--o{ order_events : "status history"
+    restaurants ||--o{ menu_uploads : "import history"
+```
+
+Every table carries the `restaurant_id`, so restaurants are fully separated (multi-tenant).
+
+## Tech stack
+
+Next.js 16 (React 19, TypeScript, Tailwind 4) on Vercel · FastAPI and psycopg connection pool on Render (Docker) ·
+Supabase Postgres, Auth and Realtime · Docker Compose for local development · pytest · Playwright for browser checks.
+
+## Testing and security
+
+- **204 automated tests** (pytest, real Postgres): ordering rules, menu import, race conditions, permissions and attacker-style tests.
+- The security suite covers: every route is locked unless deliberately public (a meta-test fails if someone adds an unlocked route),
+  every role against every restaurant route, cross-restaurant access attempts, hostile input (SQL injection text, script tags, hidden NUL
+  characters), secret leakage, and CORS. It found two real bugs (NUL characters crashing the server, missing safety headers), both fixed.
+- **Invite-only owners:** anyone can sign up (staff must), but only emails on an owner invite list can create a restaurant. The server enforces it, and the list is not readable from the browser.
+- Safety headers on the API and the website (`nosniff`, `no-referrer`, `X-Frame-Options: DENY`, no caching of API answers).
+- Rules checked by hand against deliberately broken code: the tests fail when a rule is removed.
+
+## Run it locally
+
+You need Docker Desktop and Node.js 20+.
+
+```bash
+git clone <this-repo>
+cd qr-ordering
+docker compose up --build          # Postgres + API on http://localhost:8000
+docker compose exec backend python -m pytest -q     # 204 passed
+```
+
+Frontend (second terminal):
+
+```bash
+cd frontend
+npm install
+# create frontend/.env.local with the three NEXT_PUBLIC_ values from the table below
+npm run dev                        # http://localhost:3000
+```
+
+Environment variables:
+
+| Where | Name | Purpose |
+|---|---|---|
+| Backend | `DATABASE_URL` | Postgres connection (Supabase session pooler in production) |
+| Backend | `SUPABASE_URL` | Used to verify login tokens |
+| Backend | `CORS_ORIGINS` | The website address allowed to call the API |
+| Frontend | `NEXT_PUBLIC_API_URL` | Where the API lives |
+| Frontend | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Login and live updates |
+
+To try it: sign up, add your email to the owner invite list (`insert into owner_invites (email) values ('you@example.com');` in the SQL editor), create a restaurant, download the menu template, upload it, set up tables, print the QR sheet, and scan one.
+A sample menu is in `sample/`.
+
+## Project layout
+
+```
+db/            schema, seed data, migrations, SQL tests for the order rules and row-level security
+backend/       FastAPI app (routes for guests, staff, menu import, tables) and the pytest suite
+frontend/      Next.js app (guest menu and order pages, waiter, kitchen, owner dashboard, print sheet)
+sample/        example Excel menus (one valid, one with deliberate mistakes)
+docs/          screenshots and the archived day-by-day build notes
+```
+
+## Known limits (and what I would do next)
+
+- Payment is at the counter, so there is no online payment. Adding Razorpay or Stripe would be the next step.
+- One owner per restaurant and no multi-branch support. New owners are approved by hand (an invite list in the database), with no self-service onboarding yet.
+- Ordering has no CAPTCHA or per-IP limit beyond the per-table cap, and there is no Content-Security-Policy yet.
+- Free-tier hosting sleeps when idle, so the first request after a quiet spell can take up to a minute.
+- Next ideas: sales analytics (best sellers, busy hours) on top of the order history, and push notifications for staff.
