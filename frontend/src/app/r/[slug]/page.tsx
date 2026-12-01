@@ -2,7 +2,11 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { publicFetch, ApiError, formatMoney, type GuestDish, type GuestMenu } from "@/lib/api";
+import { useCart, useMyOrders } from "@/lib/cart";
+import { setStored } from "@/lib/stored";
+import CartSheet from "@/components/CartSheet";
 
 const VEG_TAGS = ["vegetarian", "veg"];
 
@@ -12,7 +16,19 @@ function allergenText(a: string[] | null): { text: string; unknown: boolean } {
   return { text: `Contains: ${a.join(", ")}`, unknown: false };
 }
 
-function DishCard({ dish, currency }: { dish: GuestDish; currency: string }) {
+function DishCard({
+  dish,
+  currency,
+  inCart,
+  onAdd,
+  canOrder,
+}: {
+  dish: GuestDish;
+  currency: string;
+  inCart: (variantId: string) => number;
+  onAdd: (variant: GuestDish["variants"][number]) => void;
+  canOrder: boolean;
+}) {
   const allergens = allergenText(dish.allergens);
   return (
     <li className="rounded-lg border bg-white p-3">
@@ -36,11 +52,19 @@ function DishCard({ dish, currency }: { dish: GuestDish; currency: string }) {
           )}
           <p className={`mt-1 text-xs ${allergens.unknown ? "text-amber-700" : "text-gray-500"}`}>{allergens.text}</p>
         </div>
-        <ul className="shrink-0 space-y-0.5 text-right text-sm">
+        <ul className="shrink-0 space-y-1.5 text-right text-sm">
           {dish.variants.map((v) => (
-            <li key={v.id}>
-              {v.label && <span className="mr-2 text-gray-500">{v.label}</span>}
+            <li key={v.id} className="flex items-center justify-end gap-2">
+              {v.label && <span className="text-gray-500">{v.label}</span>}
               <span className="font-medium">{formatMoney(v.price, currency)}</span>
+              <button
+                onClick={() => onAdd(v)}
+                disabled={!canOrder}
+                aria-label={`Add ${dish.name}${v.label ? ` (${v.label})` : ""}`}
+                className="rounded-full border border-black px-3 py-0.5 text-xs font-medium disabled:opacity-30"
+              >
+                {inCart(v.id) > 0 ? `Add · ${inCart(v.id)}` : "Add"}
+              </button>
             </li>
           ))}
         </ul>
@@ -60,6 +84,9 @@ function GuestMenuView() {
   const [slow, setSlow] = useState(false);
   const [search, setSearch] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cart = useCart(slug, table ?? "");
+  const myOrders = useMyOrders(slug, table ?? "");
 
   useEffect(() => {
     if (!table || !code) return;
@@ -67,16 +94,12 @@ function GuestMenuView() {
     const timer = setTimeout(() => setSlow(true), 4000);
     publicFetch<GuestMenu>(
       `/public/restaurants/${encodeURIComponent(slug)}/menu?table=${encodeURIComponent(table)}&t=${encodeURIComponent(code)}`,
-      ctl.signal,
+      { signal: ctl.signal },
     )
       .then((data) => {
         setMenu(data);
-        try {
-          // Day 5 (ordering) will read this. It lives only until the tab is closed.
-          sessionStorage.setItem("table-session", JSON.stringify({ slug, table, code }));
-        } catch {
-          /* private mode: fine */
-        }
+        // Lets the order page link back here. It lives only until the tab is closed.
+        setStored("table-session", { slug, table, code });
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -138,10 +161,17 @@ function GuestMenuView() {
   }
 
   return (
-    <main className="mx-auto max-w-xl pb-10">
+    <main className="mx-auto max-w-xl pb-24">
       <header className="border-b bg-white p-4">
         <h1 className="text-xl font-bold">{menu.restaurant.name}</h1>
-        <p className="text-sm text-gray-500">Table {menu.table}</p>
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-gray-500">Table {menu.table}</p>
+          {myOrders.length > 0 && (
+            <Link href={`/order/${myOrders[myOrders.length - 1]}`} className="text-sm underline">
+              My orders ({myOrders.length})
+            </Link>
+          )}
+        </div>
       </header>
 
       {!menu.restaurant.is_open && (
@@ -184,12 +214,51 @@ function GuestMenuView() {
             <h2 className="mb-2 text-lg font-semibold">{c.name}</h2>
             <ul className="space-y-2">
               {c.dishes.map((d) => (
-                <DishCard key={d.id} dish={d} currency={menu.restaurant.currency} />
+                <DishCard
+                  key={d.id}
+                  dish={d}
+                  currency={menu.restaurant.currency}
+                  canOrder={menu.restaurant.is_open}
+                  inCart={(id) => cart.lines.find((l) => l.variantId === id)?.quantity ?? 0}
+                  onAdd={(v) => cart.add({ variantId: v.id, dishName: d.name, label: v.label, price: v.price })}
+                />
               ))}
             </ul>
           </section>
         ))}
       </div>
+
+      {cart.count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 p-3">
+          <button
+            onClick={() => setCartOpen(true)}
+            className="mx-auto flex w-full max-w-xl items-center justify-between rounded-xl bg-black px-4 py-3 text-white shadow-lg"
+          >
+            <span>
+              View order · {cart.count} {cart.count === 1 ? "item" : "items"}
+            </span>
+            <span className="font-semibold">{formatMoney(cart.total, menu.restaurant.currency)}</span>
+          </button>
+        </div>
+      )}
+
+      {cartOpen && (
+        <CartSheet
+          slug={slug}
+          table={table}
+          code={code}
+          currency={menu.restaurant.currency}
+          isOpen={menu.restaurant.is_open}
+          lines={cart.lines}
+          total={cart.total}
+          setQuantity={cart.setQuantity}
+          clear={() => {
+            cart.clear();
+            setCartOpen(false);
+          }}
+          onClose={() => setCartOpen(false)}
+        />
+      )}
     </main>
   );
 }

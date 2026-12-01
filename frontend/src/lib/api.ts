@@ -67,6 +67,24 @@ export type GuestMenu = {
   categories: { name: string; dishes: GuestDish[] }[];
 };
 
+export type OrderStatus =
+  | "placed" | "accepted" | "preparing" | "ready" | "served" | "declined" | "cancelled";
+
+export type GuestOrder = {
+  id: string;
+  order_number: number;
+  status: OrderStatus;
+  table: number;
+  restaurant: { name: string; slug: string; currency: string };
+  note: string | null;
+  edited_by_waiter: boolean;
+  created_at: string;
+  items: { name: string; label: string | null; quantity: number; price: number; note: string | null }[];
+  total: number;
+  timeline: { status: OrderStatus; at: string }[];
+  can_cancel: boolean;
+};
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -112,11 +130,15 @@ export async function apiFetch<T>(
   return body as T;
 }
 
-/** Calls a public endpoint (no login). Used by the guest menu. */
-export async function publicFetch<T>(path: string, signal?: AbortSignal): Promise<T> {
+/** Calls a public endpoint (no login). Used by the guest pages. */
+export async function publicFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { cache: "no-store", signal });
+    res = await fetch(`${API_URL}${path}`, {
+      cache: "no-store",
+      ...init,
+      headers: init.body ? { "Content-Type": "application/json", ...init.headers } : init.headers,
+    });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
     throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
@@ -124,7 +146,10 @@ export async function publicFetch<T>(path: string, signal?: AbortSignal): Promis
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const detail = body?.detail;
-    throw new ApiError(res.status, typeof detail === "string" ? detail : "Something went wrong.");
+    throw new ApiError(
+      res.status,
+      typeof detail === "string" ? detail : res.status === 422 ? "Please check your order and try again." : "Something went wrong.",
+    );
   }
   return body as T;
 }
