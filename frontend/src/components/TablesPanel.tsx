@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { apiFetch, ApiError, type TableInfo } from "@/lib/api";
 
 export default function TablesPanel({
@@ -56,9 +57,13 @@ export default function TablesPanel({
     <section className="mt-4 rounded border p-4">
       <h3 className="font-semibold">Tables</h3>
       <p className="mt-1 text-sm text-gray-500">
-        Each table gets its own secret link. Day 12 turns these into printable QR codes. For now,
-        open a link to see what a guest sees.
+        Each table gets its own secret link and QR code. Print them, cut them out and put one on each table.
       </p>
+      {tables && tables.length > 0 && (
+        <Link href={`/print/${restaurantId}`} className="mt-2 inline-block rounded bg-black px-3 py-1.5 text-sm text-white">
+          Print QR codes
+        </Link>
+      )}
 
       <form
         className="mt-3 flex items-center gap-2"
